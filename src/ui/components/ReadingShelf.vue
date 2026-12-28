@@ -34,7 +34,7 @@ function clear() {
     <div v-if="section && rows.length" class="entries">
       <div v-for="r in rows" :key="r.message" class="row">
         <button class="row grow item" @click="go(r)"><span class="cut">{{ title(r) }}</span><span class="grow cut soft">{{ r.author }}</span><small>{{ when(r.at) }}</small></button>
-        <button v-if="section === 'stars'" class="ico" aria-label="Quitar marcador personal" title="Quitar marcador personal" @click="attempt(star(r))"><Icon n="close" /></button>
+        <button v-if="section === 'stars'" class="ico" aria-label="Quitar marcador personal" title="Quitar marcador personal" @click="attempt(star(r))"><Icon n="x" /></button>
       </div>
       <button v-if="section === 'recent'" class="btn quiet" @click="clear" @blur="confirming = false">{{ confirming ? 'Confirmar borrado' : 'Borrar historial de esta partida' }}</button>
     </div>

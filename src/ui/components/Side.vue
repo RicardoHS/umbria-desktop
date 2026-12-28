@@ -105,9 +105,9 @@ async function drop(target: Scene) {
           <div v-if="!group.folded"><div v-for="(c, i) in group.chapters" :key="i">
           <h3 v-if="c.name" class="chap">{{ c.name }}</h3>
           <button v-for="s in c.scenes" :key="s.id" class="sc" :class="{ on: tab?.scene === s.id, open: state.tabs.some((t) => t.scene === s.id && front(t.id)), new: unread(s.id), over: over === s.id, drag: drag === s.id }" :style="{ '--c': s.meta.color }" :draggable="gm && !pinned(s.id) && !onlyFavorites && order === 'manual' && !filter.trim()"
-            :title="s.finished ? s.title + ' · Cerrada' : s.title" @click="go(s, $event)" @auxclick.middle="go(s, $event)" v-menu="() => sceneMenu(s)"
+            :title="s.title + (s.finished === undefined ? ' · Estado sin confirmar' : s.finished ? ' · Cerrada' : ' · Abierta')" @click="go(s, $event)" @auxclick.middle="go(s, $event)" v-menu="() => sceneMenu(s)"
             @dragstart="drag = s.id" @dragend="drag = over = 0" @dragover.prevent="over = s.id" @drop.prevent="!pinned(s.id) && drop(s)">
-            <span v-if="s.finished" role="img" aria-label="Escena cerrada" class="closed"><Icon n="lock" /></span><span v-else class="dot" /><Icon v-if="favorite(s.id)" class="fav" n="star" /><span class="grow cut">{{ s.title }}</span>
+            <span v-if="s.finished" role="img" aria-label="Escena cerrada" class="closed"><Icon n="lock" /></span><small v-else-if="s.finished === undefined" aria-label="Estado sin confirmar">?</small><span v-else class="dot" /><Icon v-if="favorite(s.id)" class="fav" n="star" /><span class="grow cut">{{ s.title }}</span>
             <span v-if="unread(s.id)" class="badge">{{ unread(s.id) }}</span>
             <small v-else>{{ order === 'story' && s.meta.date ? s.meta.date.slice(0, 14) : when(s.last) }}</small>
           </button>

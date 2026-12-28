@@ -46,6 +46,12 @@ export class Db {
   private vocabulary?: Vocabulary
   constructor(readonly sql: Sql) {
     sql.exec(SCHEMA)
+    // Hasta 0.2.1 un false sin más información podía ser el valor por defecto.
+    if (!this.kv('sceneStatusV2')) this.tx(() => {
+      this.sql.run(`update scenes set info=json_set(json_remove(info,'$.escena_finalizada'),'$.recheckStatus',1)
+        where json_type(info,'$.escena_finalizada')='false' and json_type(info,'$.escena.finalizada') is null`)
+      this.setKv('sceneStatusV2', true)
+    })
   }
   tx<T>(fn: () => T): T {
     this.sql.exec('begin')
@@ -105,7 +111,7 @@ export class Db {
     return before !== sig()
   }
   setFinished(id: number, closed: boolean) {
-    this.sql.run("update scenes set info=json_set(coalesce(info,'{}'), '$.escena_finalizada', ?) where id=?", Number(closed), id)
+    this.sql.run("update scenes set info=json_set(json_remove(coalesce(info,'{}'),'$.recheckStatus'), '$.escena_finalizada', ?) where id=?", Number(closed), id)
   }
   dropScene(id: number) {
     this.vocabulary = undefined

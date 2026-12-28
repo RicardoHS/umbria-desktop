@@ -37,16 +37,19 @@ function untilClose(html: string): string {
 
 /** Lista de escenas a partir del fragmento HTML de /partidas/api/refresh-escenas/. */
 export function parseScenes(html: string, game: number): Scene[] {
-  return html.split(/(?=<div class="scene scene-type-)/).filter((c) => c.startsWith('<div class="scene ')).map((chunk, pos) => {
-    const kind = (/scene-type-(\w+)/.exec(chunk)?.[1] ?? 'j').toUpperCase()
-    const id = Number(/data-id="(\d+)"/.exec(chunk)?.[1])
-    const title = plain(/<a\s+href="\/partidas\/escena\/[^>]*>([\s\S]*?)<\/a>/.exec(chunk)?.[1] ?? '')
-    const raw = /<div class="scene__description">([\s\S]*)/.exec(chunk)?.[1] ?? ''
+  const tags = [...html.matchAll(/<div\b[^>]*\bclass\s*=\s*["'][^"']*\bscene-type-\w+[^"']*["'][^>]*>/gi)]
+  return tags.map(([tag], pos) => {
+    const chunk = html.slice(tags[pos].index, tags[pos + 1]?.index)
+    const kind = (/scene-type-(\w+)/i.exec(tag)?.[1] ?? 'j').toUpperCase()
+    const id = Number(/\bdata-id\s*=\s*["'](\d+)["']/i.exec(tag)?.[1])
+    const title = plain(/<a\b[^>]*\bhref=["']\/partidas\/escena\/[^>]*>([\s\S]*?)<\/a>/i.exec(chunk)?.[1] ?? '')
+    const raw = /<div\b[^>]*\bclass=["']scene__description["'][^>]*>([\s\S]*)/i.exec(chunk)?.[1] ?? ''
     const desc = untilClose(raw).trim().replace(/&(l|r)brace;/g, (_, c) => (c === 'l' ? '{' : '}'))
     // El texto libre de la descripción puede mencionar una escena cerrada.
-    const tag = chunk.slice(0, chunk.indexOf('>'))
-    const finished = flag(/\bdata-(?:finalizada|finished|closed)="([^"]+)"/i.exec(tag)?.[1]) ??
-      (/\bscene--?(?:finished|closed|finalizada)\b/i.test(tag) ? true : undefined)
+    const header = chunk.split(/<div\b[^>]*\bscene__description\b/i, 1)[0]
+    const finished = flag(/\bdata-(?:escena-)?(?:finalizada|finished|closed|cerrada)\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]) ??
+      (/\bscene--?(?:finished|closed|finalizada|cerrada)\b/i.test(tag) ||
+       /\b(?:title|aria-label)=["']Escena (?:cerrada|finalizada)["']/i.test(header) ? true : undefined)
     return { id, game, title, kind, pos, finished, desc: stripMeta(desc), meta: readMeta(desc), canEdit: chunk.includes(`data-scene="${id}"`) }
   }).filter((s) => s.id > 0)
 }

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { act, api, on as subscribe } from '../lib/api'
 import { clock, nextTrack, trackMark, youtubeId } from '../lib/play-annex'
-import { attempt, open, toast, useCached } from '../lib/store'
+import { attempt, open, state, toast, useCached } from '../lib/store'
 import { debounce } from '../lib/util'
 import Icon from './Icon.vue'
 import PlayAsk from './PlayAsk.vue'
@@ -10,14 +10,18 @@ import PlayAsk from './PlayAsk.vue'
 /** Música de la partida con su reproductor: ficheros en `<audio>` y YouTube en su versión sin rastreo. Con `pick`, sirve para insertar una pista en un mensaje. */
 const p = withDefaults(defineProps<{ game: number; active?: boolean; pick?: boolean }>(), { active: true })
 const emit = defineEmits<{ insert: [string] }>()
-const lib = useCached(() => `/musica/api/partida/${p.game}/biblioteca`, 300_000)
+const player = computed(() => {
+  const role = state.games.find(g => g.id === p.game)?.role
+  return role === 'jugador' || role === 'vip'
+})
+const lib = useCached(() => player.value ? null : `/musica/api/partida/${p.game}/biblioteca`, 300_000)
 const lists = ref<any[]>([]), gm = computed(() => !!lib.data.value?.dirige), shown = ref(0), busy = ref(false)
 watch(lib.data, (d) => { lists.value = JSON.parse(JSON.stringify(d?.playlists ?? [])); if (!lists.value.some((l) => l.id === shown.value)) shown.value = lists.value[0]?.id ?? 0 })
-watch(() => [p.active, p.game], () => { if (p.active) lib.load() }, { immediate: true })
+watch(() => [p.active, p.game, player.value], () => { if (p.active) lib.load() }, { immediate: true })
 const shared = ref<Awaited<ReturnType<typeof api.sharedMusic>>>([])
-watch([() => p.active, () => p.game, lib.error, lib.data], (_, __, cleanup) => {
+watch([() => p.active, () => p.game, player, lib.error, lib.data], (_, __, cleanup) => {
   shared.value = []
-  if (!p.active || (!lib.error.value && !lib.data.value) || lists.value.some(l => l.pistas?.length)) return
+  if (!p.active || (!player.value && !lib.error.value && !lib.data.value) || lists.value.some(l => l.pistas?.length)) return
   let stale = false
   const refresh = async () => {
     const tracks = await api.sharedMusic(p.game).catch(() => [])
@@ -111,7 +115,8 @@ let from = -1
 </script>
 <template>
   <div class="mu">
-    <p v-if="lib.error.value && !lib.data.value" class="note" role="status">{{ lib.error.value }}<br /><button class="btn" @click="lib.load()">Reintentar</button></p>
+    <p v-if="player" class="hint">Solo dirección gestiona la biblioteca. Puedes escuchar las pistas públicas compartidas en los mensajes de la partida.</p>
+    <p v-else-if="lib.error.value && !lib.data.value" class="note" role="status">{{ lib.error.value }}<br /><button class="btn" @click="lib.load()">Reintentar</button></p>
     <p v-else-if="!lib.data.value" class="soft">Cargando música…</p>
     <template v-else>
       <div class="row wrap"><div class="chips"><button v-for="l in lists" :key="l.id" class="chip" :class="{ on: l.id === shown }" @click="shown = l.id">{{ l.titulo }} <small>{{ l.pistas.length }}</small></button></div><button v-if="gm && !name" class="btn" @click="name = { id: 0, title: '' }"><Icon n="plus" />Lista</button>
@@ -135,6 +140,8 @@ let from = -1
       </template>
       <p v-else-if="!shared.length" class="empty">{{ gm ? 'Crea una lista para poner música a la partida.' : 'Esta partida no tiene música.' }}</p>
     </template>
+    <p v-if="player && !shared.length" class="empty">Todavía no hay pistas compartidas en los mensajes descargados.<br />
+      <button class="btn quiet" @click="open({ kind: 'game', game, title: state.games.find(g => g.id === game)?.title ?? 'Partida' })">Ir al inicio de la partida</button></p>
     <div v-if="shared.length" class="list">
       <h3 class="chap">Compartidas en los mensajes</h3>
       <div v-for="track in shared" :key="track.id" class="row wrap">

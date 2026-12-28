@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { flag } from '../../core/scene-status'
 import { api } from '../lib/api'
 import { attempt, open, state, toast } from '../lib/store'
 import Editor from './Editor.vue'
@@ -7,7 +8,7 @@ import Editor from './Editor.vue'
 const p = defineProps<{ game: number; id: number }>()
 const f = reactive({ titulo_escena: '', texto_escena: '', tipo_escena: 'J', publica: false, finalizada: false, adultos: false, acepta_vips: true, posicion: 0 }), m = reactive({ chapter: '', date: '', at: '' as string | number, color: '', summary: '' })
 const pjs = ref<any[]>([]), scenes = ref<any[]>([]), perm = reactive<Record<string, number[]>>({ pueden_leer: [], pueden_escribir: [], destinatarios_defecto: [], visibles: [] }), ready = ref(false), busy = ref(false), error = ref(''), sure = ref(false)
-const bool = (v: any) => v === true || v === '1' || v === 1
+const bool = (v: unknown) => flag(v) ?? false
 onMounted(async () => {
   try {
     scenes.value = await api.scenes(p.game); pjs.value = await api.fresh(`/partidas/api/get-pjs/jugadores/${p.game}`)

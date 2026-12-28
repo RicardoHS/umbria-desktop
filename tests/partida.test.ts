@@ -38,6 +38,43 @@ it('clasifica las escenas por el estado explícito y recuerda los cierres al ref
   expect(canPost(true, false, true)).toBe(true)
 })
 
+it('la dirección recibe cierres y reaperturas del listado sin leer los mensajes ni añadir escenas ocultas', async () => {
+  const web = new FakeUmbria()
+  let closed = '1', status = 200
+  const b = new Backend(memorySql(), async r => r.path.includes('escenas-enlace') ? {
+    status, headers: {}, body: JSON.stringify({ escenas: [{ id: '7', finalizada: closed }, { id: 8, finalizada: false }] }),
+  } : web.transport(r), () => {})
+  b.db.setKv('games', [{ id: 1, title: 'P', role: 'director' }])
+  expect((await b.scenes(1, true)).map(s => [s.id, s.finished])).toEqual([[7, true]])
+  closed = '0'
+  status = 403
+  expect((await b.scenes(1, true))[0].finished).toBe(true)
+  status = 200
+  expect((await b.scenes(1, true))[0].finished).toBe(false)
+  expect(web.log.some(x => x.includes('/mensajes'))).toBe(false)
+})
+
+it('no confunde los permisos con el cierre ni los botones de edición con el estado', () => {
+  expect(finished({ permissions: { nuevo_mensaje: false } })).toBeUndefined()
+  expect(finished({ escena_finalizada: ' True ', permissions: { nuevo_mensaje: true } })).toBe(true)
+  const html = "<div data-id='9' class='scene scene-closed scene-type-j'><h2><a href='/partidas/escena/9/'>C</a></h2></div>" +
+    "<div data-id='8' class='scene scene-type-f'><button title='Cerrar escena'></button><div class='scene__description'><i title='Escena cerrada'></i></div></div>"
+  expect(parseScenes(html, 1).map(s => [s.id, s.finished])).toEqual([[9, true], [8, undefined]])
+})
+
+it('revalida solo los falsos ambiguos de la caché anterior al migrar', () => {
+  const sql = memorySql(), b = new Backend(sql, new FakeUmbria().transport, () => {})
+  put(b, 7, [], 1, { escena_finalizada: false })
+  put(b, 8, [], 1, { escena_finalizada: true })
+  b.db.delKv('sceneStatusV2')
+  const after = new Backend(sql, new FakeUmbria().transport, () => {})
+  expect(after.cachedPage(7)?.finished).toBeUndefined()
+  expect(after.cachedPage(8)?.finished).toBe(true)
+  after.db.setFinished(7, false)
+  expect(after.cachedPage(7)?.finished).toBe(false)
+  expect(JSON.parse(after.db.pageInfo(7)!.info)).not.toHaveProperty('recheckStatus')
+})
+
 it('ordena nombres por título, palabras, abreviaturas y errores de teclado', () => {
   const names = ['Dragno', 'El dragón gris', 'Dragones', 'Dragón del sur', 'Dragón', 'Niebla']
   expect(rankBy(names, 'dragon', n => n)).toEqual(['Dragón', 'Dragón del sur', 'El dragón gris', 'Dragones', 'Dragno'])

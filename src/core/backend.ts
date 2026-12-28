@@ -297,6 +297,16 @@ export class Backend {
       const list = parseScenes(res.body, game)
       // Si la web cambia su HTML, es mejor conservar la caché que vaciarla.
       if (!list.length && res.body.trim() && local.length) return local
+      // El listado HTML y get-escenas omiten los cierres. El selector de enlaces de dirección
+      // los incluye y no cambia la lectura. Conserva solo las escenas del listado visible.
+      if (list.length && this.games().some(g => g.id === game && g.role === 'director')) {
+        const links = await this.json({ path: `/partidas/api/escenas-enlace/${game}`, bg: bg || (!force && !!local.length) }).catch(() => null)
+        signal.throwIfAborted()
+        if (Array.isArray(links?.escenas)) {
+          const states = new Map<number, boolean | undefined>(links.escenas.map((s: any) => [Number(s?.id), finished(s)]))
+          for (const s of list) s.finished = states.get(s.id) ?? s.finished
+        }
+      }
       if (this.db.putScenes(game, list)) this.emit(`scenes:${game}`)
       this.db.setKv(`scenesAt:${game}`, Date.now())
       return this.db.scenes(game)
@@ -317,6 +327,11 @@ export class Backend {
   }
   async sceneEdit(id: number) {
     const f = await this.sceneForm(id)
+    const value = finished(f), scene = this.db.sceneById(id)
+    if (scene && value !== undefined && value !== scene.finished) {
+      this.db.setFinished(id, value)
+      this.emit(`scenes:${scene.game}`)
+    }
     return { ...f, texto_escena: stripMeta(f.texto_escena), meta: readMeta(f.texto_escena) }
   }
   /** Parte siempre de los datos actuales del servidor, para no pisar permisos que no se han tocado. */
@@ -503,6 +518,8 @@ export class Backend {
         signal.throwIfAborted()
         // Lo nuevo ya lo anuncian las novedades. La revisión semanal recoge lo que no avisa: textos corregidos o borrados.
         const missing = new Set(this.db.missingScenes(game, before))
+        // Las copias anteriores guardaban false aunque la web no hubiera indicado el estado.
+        for (const row of this.db.sql.all("select id from scenes where game=? and json_extract(info,'$.recheckStatus')=1", game)) missing.add(row.id)
         for (const [id, fecha] of latest) {
           const ts = this.db.sql.get('select max(ts) ts from messages where scene=?', id)?.ts ?? 0
           if (Date.parse(fecha) > ts) missing.add(id)

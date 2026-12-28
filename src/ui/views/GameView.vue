@@ -13,6 +13,7 @@ import { gameMenu, sceneMenu } from '../lib/menus'
 import { open, openUrl, state, unread, useCached, type Tab } from '../lib/store'
 import { arrange } from '../lib/timeline'
 import { when } from '../lib/util'
+import { look } from '../lib/look'
 import { useIndexing } from '../lib/indexing'
 
 const creating = ref(false)
@@ -44,7 +45,7 @@ const line = computed(() => arrange(scenes.value, 'story')), top = computed(() =
     <div class="row extra" style="flex-wrap: wrap">
       <button class="btn quiet" @click="open({ kind: 'wiki', game: id, title: `Enciclopedia · ${g?.title ?? tab.title}` })">Enciclopedia</button><button class="btn quiet" @click="open({ kind: 'export', game: id, title: `Exportar · ${g?.title ?? tab.title}` })">Exportar</button><button class="btn quiet" @click="open({ kind: 'annex', game: id, title: 'Anexos' })">Anexos y música</button><button class="btn quiet" @click="open({ kind: 'decks', game: id, title: 'Barajas' })">Barajas</button>
     </div>
-    <p v-if="status" role="status" class="hint">{{ status }} <button v-if="failed.length && !busy" class="btn quiet" @click="download(true)">Reintentar solo las fallidas</button></p>
+    <p v-if="status && (look.scene.indexProgress || failed.length)" role="status" class="hint">{{ status }} <button v-if="failed.length && !busy" class="btn quiet" @click="download(true)">Reintentar solo las fallidas</button></p>
     <p v-if="error && !scenes.length" class="empty">{{ error }}</p>
     <GameHome v-if="at === 'home'" :game="id" :scenes="scenes" :active="active" />
     <ol v-else-if="at === 'line'" class="line">
@@ -53,7 +54,7 @@ const line = computed(() => arrange(scenes.value, 'story')), top = computed(() =
         <li v-for="s in c.scenes" :key="s.id" v-menu="() => sceneMenu(s)" class="st" :style="{ '--c': s.meta.color ?? 'var(--accent)' }">
           <button @click="open({ kind: 'scene', scene: s.id, game: s.game, title: s.title }, $event.ctrlKey)">
             <span class="soft when">{{ s.meta.date || (s.first ? when(s.first) : '') }}</span>
-            <span class="row"><strong>{{ s.title }}</strong><span v-if="s.finished" class="chip"><Icon n="lock" /> Cerrada</span><span v-if="unread(s.id)" class="badge">{{ unread(s.id) }}</span></span>
+            <span class="row"><strong>{{ s.title }}</strong><span v-if="s.finished" class="chip"><Icon n="lock" /> Cerrada</span><small v-else-if="s.finished === undefined" class="soft">Sin confirmar</small><span v-if="unread(s.id)" class="badge">{{ unread(s.id) }}</span></span>
             <span v-if="s.meta.summary || s.desc" class="soft clamp">{{ s.meta.summary || text(clean(s.desc)) }}</span>
           </button>
           <button v-if="gm && s.canEdit" class="ico" title="Editar escena" @click="state.sceneForm = { game: s.game, id: s.id }"><Icon n="edit" /></button>
