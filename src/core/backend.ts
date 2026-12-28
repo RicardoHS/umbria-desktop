@@ -486,8 +486,8 @@ export class Backend {
   private indexes = new Map<number, { progress: IndexProgress; failed: number[] }>()
   indexStatus() { return Array.from(this.indexes.values(), (x) => ({ ...x.progress })) }
 
-  /** Cuándo se intentó cada escena por última vez en automático: cambiar de pestaña no debe repetir lo que falla. */
-  private tried = new Map<number, number>()
+  /** Último intento automático de cada escena y la novedad que había: cambiar de pestaña no debe repetir lo que falla, pero algo nuevo sí se pide. */
+  private tried = new Map<number, { at: number; news: string }>()
   /** Un trabajo por partida. Solo se vuelven a pedir las escenas fallidas al reintentar. */
   indexGame(game: number, retry = false, automatic = false) {
     return this.once(`index:${game}`, async () => {
@@ -495,22 +495,25 @@ export class Backend {
       if (current && current.progress.done < current.progress.total) return current.progress.total
       const signal = this.net.signal
       let ids: number[], complete = 0
+      const failed: number[] = [], latest = new Map((this.games().find(g => g.id === game)?.news ?? []).map(n => [n.id, n.fecha]))
       if (automatic) {
         const list = await this.scenes(game, false, true)
         signal.throwIfAborted()
         // Lo nuevo ya lo anuncian las novedades. La revisión semanal recoge lo que no avisa: textos corregidos o borrados.
         const missing = new Set(this.db.missingScenes(game, Date.now() - 7 * 86_400_000))
-        const news = this.games().find(g => g.id === game)?.news ?? []
-        for (const n of news) {
-          const ts = this.db.sql.get('select max(ts) ts from messages where scene=?', n.id)?.ts ?? 0
-          if (Date.parse(n.fecha) > ts) missing.add(n.id)
+        for (const [id, fecha] of latest) {
+          const ts = this.db.sql.get('select max(ts) ts from messages where scene=?', id)?.ts ?? 0
+          if (Date.parse(fecha) > ts) missing.add(id)
         }
-        ids = list.filter(s => missing.has(s.id) && Date.now() - (this.tried.get(s.id) ?? 0) > 3_600_000).map(s => s.id)
+        const wait = (id: number) => { const t = this.tried.get(id); return !!t && t.news === (latest.get(id) ?? '') && Date.now() - t.at < 3_600_000 }
+        ids = list.filter(s => missing.has(s.id) && !wait(s.id)).map(s => s.id)
+        // Lo aplazado que sigue incompleto se enseña como fallo, para que se vea y se pueda reintentar a mano.
+        const gaps = new Set(this.db.missingScenes(game))
+        failed.push(...list.filter(s => gaps.has(s.id) && wait(s.id)).map(s => s.id))
         complete = list.length - ids.length
       } else ids = retry && current?.failed.length ? current.failed : (await this.scenes(game, true, true)).map((s) => s.id)
       signal.throwIfAborted()
-      const progress = { game, done: complete, total: ids.length + complete, failed: 0 }
-      const failed: number[] = []
+      const progress = { game, done: complete, total: ids.length + complete, failed: failed.length }
       this.indexes.set(game, { progress, failed })
       this.emit('indexing', { ...progress })
       for (const id of ids) this.later(async () => {
@@ -519,7 +522,7 @@ export class Backend {
           await this.syncScene(id, game, true)
         } catch { failed.push(id) }
         if (signal.aborted || this.indexes.get(game)?.progress !== progress) return
-        this.tried.set(id, Date.now())
+        this.tried.set(id, { at: Date.now(), news: latest.get(id) ?? '' })
         progress.done++
         progress.failed = failed.length
         this.emit('indexing', { ...progress })

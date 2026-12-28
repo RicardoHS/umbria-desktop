@@ -92,7 +92,9 @@ it('la indexación automática completa la partida, restaura el primer pendiente
   b.db.sql.run('delete from pages where scene=7 and page=1')
   await b.indexGame(1, false, true)
   await vi.advanceTimersByTimeAsync(5_000)
-  expect(web.log).toEqual(before) // recién intentada: no se insiste
+  // Recién intentada: no se insiste, pero el hueco queda a la vista y se puede reintentar a mano.
+  expect(web.log).toEqual(before)
+  expect(b.indexStatus()[0]).toMatchObject({ done: 1, total: 1, failed: 1 })
   await vi.advanceTimersByTimeAsync(3_600_000)
   await b.indexGame(1, false, true)
   await vi.advanceTimersByTimeAsync(10_000)
@@ -108,6 +110,10 @@ it('una partida ya descargada solo se revisa donde hay novedades, y entera una v
   web.add(25)
   expect(await visit()).toBeGreaterThan(0)
   await vi.advanceTimersByTimeAsync(2 * DAY)
+  expect(await visit()).toBe(0)
+  b.db.setKv('games', [{ id: 1, title: 'P', unread: 1, news: [{ id: 7, title: 'Taberna', cantidad: 1, fecha: new Date().toISOString() }] }])
+  expect(await visit()).toBeGreaterThan(0)
+  // La misma novedad no se repite al volver a la partida; otra más reciente sí, aunque no haya pasado una hora.
   expect(await visit()).toBe(0)
   b.db.setKv('games', [{ id: 1, title: 'P', unread: 1, news: [{ id: 7, title: 'Taberna', cantidad: 1, fecha: new Date().toISOString() }] }])
   expect(await visit()).toBeGreaterThan(0)
