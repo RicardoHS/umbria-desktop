@@ -42,7 +42,7 @@ export interface Msg {
 }
 export interface PageData {
   scene: number; game: number; title: string; gameTitle: string; perPage?: number; page: number; pages: number; total: number
-  canWrite: boolean; canManage: boolean; finished: boolean; target: number; messages: Msg[]; cached: boolean
+  canWrite: boolean; canManage: boolean; finished?: boolean; target: number; messages: Msg[]; cached: boolean
   /** Cuándo se copió esta página. */
   ts: number
 }

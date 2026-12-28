@@ -8,7 +8,7 @@ import Icon from '../components/Icon.vue'
 import { change, filterScenes, markColor, noFind, onceActive, STATES, useStory, type GLink, type GScene, type Link } from '../lib/autorol'
 import { api } from '../lib/api'
 import { open, saveLayout, toast, type Tab } from '../lib/store'
-import { fold } from '../lib/util'
+import { look } from '../lib/look'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
 const PANELS = { data: defineAsyncComponent(() => import('../components/AutorolStory.vue')), items: defineAsyncComponent(() => import('../components/AutorolItems.vue')), chapters: defineAsyncComponent(() => import('../components/AutorolChapters.vue')), frames: defineAsyncComponent(() => import('../components/AutorolFrames.vue')), export: defineAsyncComponent(() => import('../components/AutorolExport.vue')) }
@@ -43,7 +43,10 @@ async function test(from = 0) { if (await settle()) open({ kind: 'autoplay', ref
 // ---- lista
 const f = reactive(noFind()), filters = ref(false), on = computed(() => [f.state, f.cap, f.tag, f.only].filter(Boolean).length)
 const by = (a: GScene, b: GScene) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }) || a.titulo.localeCompare(b.titulo, 'es')
-const found = computed(() => (graph.value ? filterScenes(graph.value, f, fold).sort(by) : []))
+const found = computed(() => {
+  const list = graph.value ? filterScenes(graph.value, f, look.scene.approximate) : []
+  return f.q.trim() ? list : list.sort(by)
+})
 const groups = computed(() => {
   const g = graph.value
   if (!g) return []

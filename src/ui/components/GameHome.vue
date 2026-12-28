@@ -6,6 +6,7 @@ import { sceneMenu } from '../lib/menus'
 import { open, state, unread } from '../lib/store'
 import { byStatus } from '../lib/timeline'
 import { debounce, fullDate, when } from '../lib/util'
+import ReadingShelf from './ReadingShelf.vue'
 import Face from './Face.vue'
 import Icon from './Icon.vue'
 
@@ -41,6 +42,7 @@ watch(groups, gs => { if (!gs.some(g => g.key === filter.value && g.scenes.lengt
       <div><dt>Últimos 7 días</dt><dd>{{ data?.week ?? '…' }}</dd></div>
       <div><dt>Autores</dt><dd>{{ data?.authors ?? '…' }}</dd></div>
     </dl>
+    <ReadingShelf :key="game" :game="game" :scenes="scenes" />
     <div v-if="drafts.length" class="chips drafts"><button v-for="d in drafts" :key="d.key" class="btn" @click="open({ kind: 'scene', game, scene: d.scene, title: d.title, q: 'draft:' + d.msg })"><Icon n="edit" />Continuar borrador · {{ d.title }}</button></div>
     <div class="columns">
       <section>

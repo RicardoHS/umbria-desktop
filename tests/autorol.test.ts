@@ -94,7 +94,7 @@ it('la respuesta de la web no pisa lo que se ha seguido escribiendo', () => {
 })
 it('los filtros encuentran escenas huérfanas y callejones sin final', () => {
   const g: any = { inicio: [1], escenas: [scene(1), scene(2, { estado: 'L', cap: 4 }), scene(3, { tipo: 'F' }), scene(4, { titulo: 'El Faro', tags: [8] })], enlaces: [link(1, 1, 2), link(2, 1, 3)] }
-  const fold = (s: string) => s.toLowerCase(), f = (o: any) => filterScenes(g, { ...noFind(), ...o }, fold).map((e) => e.id)
+  const f = (o: any) => filterScenes(g, { ...noFind(), ...o }).map((e) => e.id)
   expect(f({})).toEqual([1, 2, 3, 4]); expect(f({ only: 'in' })).toEqual([4]); expect(f({ only: 'out' })).toEqual([2, 4])
   expect(f({ q: 'faro' })).toEqual([4]); expect(f({ cap: '4' })).toEqual([2]); expect(f({ cap: '0' })).toEqual([1, 3, 4]); expect(f({ tag: '8' })).toEqual([4]); expect(f({ state: 'L' })).toEqual([2])
 })

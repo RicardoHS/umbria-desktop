@@ -7,7 +7,8 @@ import { api } from '../lib/api'
 import { change, onceActive, read } from '../lib/autorol'
 import { abs, text } from '../lib/sanitize'
 import { attempt, open, saveLayout, toast, type Tab } from '../lib/store'
-import { debounce } from '../lib/util'
+import { look as appearance } from '../lib/look'
+import { rankBy, debounce } from '../lib/util'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
 const id = Number(p.tab.ref), key = `autorol:play:${id}`
@@ -87,7 +88,7 @@ const top = async () => { await nextTick(); box.value?.scrollTo({ top: 0 }); box
 
 async function loadVars() { varError.value = ''; try { vars.value = (await read(`partida/get-variables-test/${game.value}`)).variables ?? [] } catch (e: any) { varError.value = e.message } }
 const show = (v: 'log' | 'vars') => { panel.value = panel.value === v ? '' : v; menu.value = false; if (panel.value === 'vars') loadVars() }
-const shown = computed(() => { const q = varFind.value.trim().toLowerCase(); return vars.value.filter((v) => !q || `${v.nombre} ${v.variable}`.toLowerCase().includes(q)) })
+const shown = computed(() => rankBy(vars.value, varFind.value, v => v.nombre || v.variable, v => v.variable, undefined, appearance.scene.approximate))
 async function setVar(v: any, e: Event) { const el = e.target as HTMLInputElement, was = v.valor; if (el.value === String(was ?? '')) return; if (await attempt(change('setVariable', game.value, v.variable, el.value).then(() => true))) { v.valor = el.value; play({ quiet: true }) } else el.value = String(was ?? '') }
 
 const savePrefs = debounce(() => { api.setPref('autorol:read', { ...prefs }) }, 400), saveSize = debounce(() => { api.setPref('size', size.value) }, 400)

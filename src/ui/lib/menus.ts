@@ -1,3 +1,5 @@
+import { shelf, flagScene, place, star } from './reading'
+import { look } from './look'
 import type { Msg } from '../../core/types'
 import { api, shell } from './api'
 import type { Items } from './menu'
@@ -33,6 +35,8 @@ export function sceneMenu(s: { id: number; game: number; title: string }, here =
   const gm = state.games.find((g) => g.id === s.game)?.role === 'director', t = { kind: 'scene' as const, scene: s.id, game: s.game, title: s.title }
   return [
     ...(here ? [{ t: 'Buscar en esta escena', i: 'search', run: () => open({ kind: 'search', game: s.game, scene: s.id, title: `Buscar · ${s.title}` }) }] : [...placeItems(t), '-' as const, { t: 'Escribir en ella', i: 'edit', run: () => open({ ...t, q: 'write' }) }]),
+    look.scene.favorites && { t: 'Escena favorita', i: 'star', on: shelf.favorites.includes(s.id), run: () => attempt(flagScene('favorites', s.id)) },
+    look.scene.favorites && { t: 'Fijar arriba en mi lista', i: 'pin', on: shelf.pinned.includes(s.id), run: () => attempt(flagScene('pinned', s.id)) },
     { t: 'Silenciar los avisos', i: 'mute', on: muted('scenes', s.id), run: () => mute('scenes', s.id) },
     gm && '-', gm && { t: 'Editar la escena', i: 'edit', run: () => { state.sceneForm = { game: s.game, id: s.id } } }, gm && { t: 'Nueva escena', i: 'plus', run: () => { state.sceneForm = { game: s.game, id: 0 } } },
     '-', ...linkItems(t),
@@ -60,6 +64,7 @@ export function messageMenu(m: Msg, x: { tab: Tab; game: number; manage: boolean
     ...(said ? [{ t: 'Copiar', i: 'copy', run: () => copy(said, 'Copiado.') }, { t: `Apuntar «${said.length > 24 ? `${said.slice(0, 22)}…` : said}»`, i: 'wiki', run: () => { state.entry = { game: x.game, name: said.length <= 60 ? said : '', quote: said, from } } }, { t: 'Buscar esto en la partida', i: 'search', run: () => open({ kind: 'search', game: x.game, q: `"${said.slice(0, 80)}"`, title: 'Buscar' }) }, '-' as const] : []),
     x.write && { t: 'Citar en mi mensaje', i: 'quote', run: x.quote }, { t: 'Copiar el texto', i: 'copy', run: () => copy(new DOMParser().parseFromString(m.texto, 'text/html').body.innerText.trim(), 'Texto copiado.') }, { t: 'Copiar enlace al mensaje', i: 'link', run: () => copy(m.permalink || `${SITE}/partidas/mensaje/${m.id}`) },
     '-',
+    look.scene.bookmarks && { t: 'Marcador personal', i: 'star', on: shelf.stars.some(s => s.message === m.id), run: () => attempt(star(place(scene, x.game, x.tab.title, m))) },
     { t: 'Marcar como no leído desde aquí', i: 'mark', run: () => attempt(api.markUnread(scene, m.id).then(() => toast('Marcado como no leído desde este mensaje.'))) },
     { t: 'Apuntar en la enciclopedia', i: 'wiki', run: () => { state.entry = { game: x.game, from } } },
     '-',

@@ -2,7 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { change, read, type Open } from '../lib/autorol'
 import { attempt } from '../lib/store'
-import { fold } from '../lib/util'
+import { look } from '../lib/look'
+import { rankBy } from '../lib/util'
 import Editor from './Editor.vue'
 import Icon from './Icon.vue'
 
@@ -11,7 +12,10 @@ const groups = ref<any[] | null>(null), error = ref(''), q = ref(''), use = ref(
 async function load() { error.value = ''; try { const r = await read(`item/listado/${p.st.id}`); if (r.mensaje) throw new Error(r.mensaje); groups.value = r.tipos } catch (e: any) { error.value = e.message } }
 onMounted(load)
 const used = (i: any) => new Set([...(i.condiciones ?? []), ...(i.consecuencias ?? [])].map((x: any) => x.escenaId)).size
-const shown = computed(() => { const w = fold(q.value.trim()), on = !!w || !!use.value; return (groups.value ?? []).map((g) => ({ g, items: g.items.filter((i: any) => (!w || fold(`${i.slug} ${i.nombre} ${i.descripcion}`).includes(w)) && (!use.value || (use.value === 'yes') === !!used(i))).sort((a: any, b: any) => a.slug.localeCompare(b.slug)) })).filter((x) => (x.g.id && !on) || x.items.length) })
+const shown = computed(() => (groups.value ?? []).map(g => {
+  const items = g.items.filter((i: any) => !use.value || (use.value === 'yes') === !!used(i)).sort((a: any, b: any) => a.slug.localeCompare(b.slug))
+  return { g, items: rankBy(items, q.value, (i: any) => i.nombre || i.slug, i => i.slug + ' ' + i.descripcion, undefined, look.scene.approximate) }
+}).filter(x => (x.g.id && !q.value.trim() && !use.value) || x.items.length))
 const own = computed(() => (groups.value ?? []).filter((g) => g.id))
 const newItem = (g = 0) => { wrong.value = ''; item.value = reactive({ id: 0, slug: '', nombre: '', descripcion: '', explicacion: '', tipoId: g, multijugador: false }) }
 const editItem = (i: any) => { wrong.value = ''; item.value = reactive({ ...i, descripcion: i.descripcion ?? '', explicacion: i.explicacion ?? '', tipoId: i.tipoId || 0 }) }

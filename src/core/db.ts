@@ -129,7 +129,7 @@ export class Db {
   putPage(scene: number, game: number, page: number, meta: any, msgs: Msg[]): { changed: boolean; closureChanged: boolean; permissionsChanged: boolean; onlyAppended: boolean } {
     const previous = this.pageInfo(scene)
     const before = JSON.parse(previous?.info ?? '{}')
-    const closed = finished(meta) ?? finished(before) ?? false
+    const closed = finished(meta) ?? finished(before)
     meta = { ...meta, escena_finalizada: closed }
     const closureChanged = closed !== finished(before)
     const permissionsChanged = meta.permissions?.nuevo_mensaje !== before.permissions?.nuevo_mensaje
@@ -207,12 +207,12 @@ export class Db {
       ms: performance.now() - t,
     }
   }
-  /** Escenas sin descargar, con huecos o cuya última página ya toca comprobar. */
+  /** Escenas sin descargar, con huecos o con páginas pendientes de revisión. */
   missingScenes(game: number, before = 0) {
     return this.sql.all<{ id: number }>(`select s.id from scenes s where game=? and
       (s.pages=0 or (select count(*) from pages where scene=s.id)<>s.pages
        or (select count(*) from messages where scene=s.id)<>s.total
-       or coalesce((select ts from pages where scene=s.id and page=s.pages),0)<?)
+       or exists(select 1 from pages where scene=s.id and ts<?))
       order by pos`, game, before).map(row => row.id)
   }
   /** Posición cronológica entre los mensajes visibles de una partida. Nunca usa el ID global como contador. */

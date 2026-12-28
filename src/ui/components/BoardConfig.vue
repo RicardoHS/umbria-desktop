@@ -4,7 +4,8 @@ import { act, api } from '../lib/api'
 import { said, type Board } from '../lib/board'
 import { abs } from '../lib/sanitize'
 import { toast, useCached } from '../lib/store'
-import { fold } from '../lib/util'
+import { look } from '../lib/look'
+import { rankBy } from '../lib/util'
 
 /** Crear un tablero o cambiar uno. Es la misma pantalla que en la web. */
 const p = defineProps<{ game: number; board?: Board }>(), emit = defineEmits<{ close: []; saved: [id: number] }>()
@@ -26,7 +27,7 @@ onMounted(async () => {
     f.visible = !!mine.visible; f.escena_id = mine.escenaId || 0; f.imagenURL ||= mine.imagenURL || ''; ready.value = true
   } catch (e: any) { error.value = `No se ha podido comprobar quién ve ahora el tablero: ${e.message} Cierra y vuelve a intentarlo.` }
 })
-const items = computed(() => (back.data.value?.grupos ?? []).filter((g: any) => !group.value || g.id === group.value).flatMap((g: any) => g.items).filter((x: any) => fold(x.titulo.replace(/_/g, ' ')).includes(fold(q.value.trim()))))
+const items = computed(() => rankBy((back.data.value?.grupos ?? []).filter((g: any) => !group.value || g.id === group.value).flatMap((g: any) => g.items), q.value, (x: any) => x.titulo.replace(/_/g, ' '), undefined, undefined, look.scene.approximate))
 const thumb = (x: any) => abs(`/static/user/${x.imagen}`)
 const src = computed(() => (f.tipo_fondo === 'F' ? blob.value || (b?.tipo_fondo === 'F' ? abs(b.url_fondo) : '') : f.tipo_fondo === 'B' ? abs(f.url_biblioteca) : /^https?:\/\//.test(f.imagenURL) ? f.imagenURL : ''))
 function choose(e: Event) { file.value = (e.target as HTMLInputElement).files?.[0] ?? null; URL.revokeObjectURL(blob.value); blob.value = file.value ? URL.createObjectURL(file.value) : '' }

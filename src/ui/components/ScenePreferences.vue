@@ -32,6 +32,11 @@ const readOptions = new Set(['readers', 'widthGrip', 'dates', 'postNumber', 'gam
 const modes = [['detail', 'Detallado'], ['compact', 'Compacto'], ['off', 'Oculto']] as const
 const options = [
   ['autoIndex', 'Indexar la partida al abrirla', 'Descarga en segundo plano los mensajes de todas las escenas visibles y recupera el marcador de lectura.'],
+  ['indexProgress', 'Progreso de descarga', 'Muestra cuántas escenas se han indexado en la partida.'],
+  ['history', 'Recordar dónde leo', 'Guarda el último mensaje visible por escena en este equipo. Puedes borrar el historial en el inicio de la partida.'],
+  ['bookmarks', 'Marcadores personales', 'Marca mensajes con la estrella y consúltalos en el inicio de la partida.'],
+  ['favorites', 'Escenas favoritas y fijadas', 'Usa el menú de una escena para destacarla o fijarla arriba en tu lista.'],
+  ['savedSearches', 'Búsquedas guardadas', 'Conserva tus filtros de búsqueda en este equipo.'],
   ['groupScenes', 'Separar escenas abiertas y cerradas', 'Puedes plegar cada grupo en la lista de escenas de la partida.'],
   ['approximate', 'Búsqueda aproximada', 'Admite erratas en títulos y mensajes. Usa comillas para una frase exacta.'],
   ['mapPreview', 'Vista previa al señalar', 'Muestra un extracto si el mensaje ya está cargado.'],
@@ -107,7 +112,7 @@ const disabled = (key: string) => key.startsWith('map') ? scene.minimap === 'off
       <label v-if="section === 'Mensajes'" class="option"><span>Interlineado del mensaje</span>
         <span class="row"><input type="range" min="1.25" max="2.1" step="0.05" :value="scene.lineHeight" @input="setLook({ scene: { lineHeight: Number(($event.target as HTMLInputElement).value) } })" /><output>{{ scene.lineHeight.toLocaleString('es', { minimumFractionDigits: 2 }) }}</output></span>
       </label>
-      <label v-for="[key, label, note] in options" v-show="section === (['approximate', 'groupScenes', 'autoIndex'].includes(key) ? 'Interfaz' : readOptions.has(key) ? 'Mensajes' : 'Minimapa y saltos')" :key="key" class="option" :class="{ inactive: disabled(key) }">
+      <label v-for="[key, label, note] in options" v-show="section === (['approximate', 'groupScenes', 'autoIndex', 'indexProgress', 'history', 'bookmarks', 'favorites', 'savedSearches'].includes(key) ? 'Interfaz' : readOptions.has(key) ? 'Mensajes' : 'Minimapa y saltos')" :key="key" class="option" :class="{ inactive: disabled(key) }">
         <span>{{ label }}<small v-if="note">{{ note }}</small></span>
         <input type="checkbox" :aria-label="label" :disabled="disabled(key)" :checked="scene[key]" @change="setLook({ scene: { [key]: !scene[key] } })" />
       </label>

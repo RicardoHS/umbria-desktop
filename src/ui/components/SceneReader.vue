@@ -4,7 +4,8 @@ import type { PageData } from '../../core/types'
 import { api } from '../lib/api'
 import { look } from '../lib/look'
 import { locate, sceneMap, type Position } from '../lib/scene-map'
-import { attempt, state, toast } from '../lib/store'
+import { place, record } from '../lib/reading'
+import { attempt, beforeRefresh, state, toast } from '../lib/store'
 import { mod } from '../lib/util'
 import Icon from './Icon.vue'
 import SceneMinimap from './SceneMinimap.vue'
@@ -15,7 +16,7 @@ const p = defineProps<{
 }>()
 defineEmits<{ latest: [] }>()
 const map = computed(() => sceneMap(p.pages))
-const enabled = computed(() => look.scene.navigation || look.scene.minimap !== 'off' || look.scene.shortcuts)
+const enabled = computed(() => look.scene.history || look.scene.navigation || look.scene.minimap !== 'off' || look.scene.shortcuts)
 const ready = computed(() => !!map.value.steps.length && enabled.value)
 const start = ref(0), end = ref(1), current = shallowRef<Position>()
 const history = ref<Position[]>([]), mark = ref<Position>(), fresh = ref<Position>()
@@ -25,6 +26,28 @@ const dialog = ref<HTMLDialogElement>(), field = ref<HTMLInputElement>(), input 
 const unit = ref<'message' | 'page'>('message')
 const max = computed(() => unit.value === 'message' ? map.value.total : map.value.count)
 
+// Solo registra la pestaña en la que se está leyendo, incluso con la vista partida.
+let timer: ReturnType<typeof setTimeout> | undefined
+let pendingPlace: ReturnType<typeof place> | undefined
+function flush() {
+  clearTimeout(timer)
+  const row = pendingPlace
+  pendingPlace = undefined
+  if (row && look.scene.history) return attempt(record(row))
+}
+beforeRefresh(flush)
+onScopeDispose(flush)
+watch(() => [p.active, p.focused, look.scene.history] as const, ([active, focused]) => {
+  if (!active || !focused || !look.scene.history) flush()
+  else schedule()
+})
+watch(() => [current.value?.id, p.focused, p.active, p.busy, look.scene.history] as const, ([id, focused, active, busy, enabled]) => {
+  const page = p.pages[0], msg = id && map.value.byId.get(id)?.message
+  if (!enabled || !focused || !active || busy || !msg || !page || document.hidden) return
+  pendingPlace = place(p.scene, page.game, page.title, msg)
+  clearTimeout(timer)
+  timer = setTimeout(flush, 450)
+})
 let frame = 0
 function measure() {
   const b = p.box

@@ -1,3 +1,4 @@
+import { loadShelf } from './reading'
 import { computed, onScopeDispose, reactive, ref, shallowRef, type Ref } from 'vue'
 import type { Draft, Game } from '../../core/types'
 import { ALERTS, type Alerts } from '../../core/alerts'
@@ -228,7 +229,7 @@ export async function boot() {
   if (!state.user) state.user = await api.whoami().catch(offline)
   on('update', (u) => { state.update = u })
   state.update = await shell('update')
-  await loadLook()
+  await Promise.all([loadLook(), state.user && loadShelf()])
   Object.assign(state.media, await api.pref('media'))
   Object.assign(state.alerts, await api.pref('alerts'))
   const [games, pm, drafts, layout] = await Promise.all([api.games(), api.pmCount().catch(() => state.pm), api.drafts(), api.pref('tabs')])

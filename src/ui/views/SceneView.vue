@@ -203,7 +203,7 @@ const options = (m: Msg) => messageMenu(m, {
     <div class="thread">
       <div class="bar">
         <h1 class="cut" :title="tab.title">{{ tab.title }}</h1><span v-if="meta?.meta.date" class="chip"><Icon n="clock" style="width: 13px" />{{ meta.meta.date }}</span>
-        <span v-if="closed" class="chip scene-closed"><Icon n="lock" />Cerrada</span><span class="grow" /><span v-if="info" class="soft count">{{ info.total }} {{ info.total === 1 ? 'mensaje' : 'mensajes' }}</span>
+        <span v-if="closed" class="chip scene-closed"><Icon n="lock" />Cerrada</span><span v-else-if="info && info.finished === undefined && meta?.finished === undefined" class="soft">Estado sin confirmar</span><span class="grow" /><span v-if="info" class="soft count">{{ info.total }} {{ info.total === 1 ? 'mensaje' : 'mensajes' }}</span>
         <button v-if="gm" class="ico" title="Editar escena" aria-label="Editar escena" @click="state.sceneForm = { game: gameId, id: tab.scene! }"><Icon n="edit" /></button>
         <button class="ico" title="Más opciones" aria-label="Más opciones" @click="drop($event, sceneMenu({ id: tab.scene!, game: gameId, title: tab.title }, true))"><Icon n="more" /></button>
         <button class="ico" :class="{ on: panel }" title="Fichas, notas y combate" aria-label="Fichas, notas y combate" :aria-pressed="panel" @click="toPanel(!panel)"><Icon n="panel" /></button>
@@ -218,7 +218,7 @@ const options = (m: Msg) => messageMenu(m, {
           <template v-for="m in msgs" :key="m.id">
             <div v-if="dates.has(m.id)" class="day">{{ dates.get(m.id) }}</div>
             <div v-if="m.id === firstNew" class="newline">Nuevos</div>
-            <Message :m="m" :position="(map.byId.get(m.id)?.ordinal ?? 0) + 1" :positions="positions" :game="gameId" :manage="!!info?.canManage" :selected="sel.includes(m.id)" :selecting="sel.length > 0" :hit="hit === m.id" :options="() => options(m)" @edit="edit(m.id)" @remove="remove(m)" @quote="quote(m)" @select="select(m, $event)" @sheet="(id) => { sheet = id; toPanel(true) }" />
+            <Message :m="m" :scene="tab.scene!" :title="tab.title" :position="(map.byId.get(m.id)?.ordinal ?? 0) + 1" :positions="positions" :game="gameId" :manage="!!info?.canManage" :selected="sel.includes(m.id)" :selecting="sel.length > 0" :hit="hit === m.id" :options="() => options(m)" @edit="edit(m.id)" @remove="remove(m)" @quote="quote(m)" @select="select(m, $event)" @sheet="(id) => { sheet = id; toPanel(true) }" />
           </template>
           <button v-if="last && last.page < last.pages" class="btn quiet page-more" :disabled="loading || jumping" @click="more(1)">Mensajes siguientes</button>
           <p v-if="info && !msgs.length" class="empty">Todavía no hay mensajes.<template v-if="info.canWrite"> Escribe tú el primero.</template></p>

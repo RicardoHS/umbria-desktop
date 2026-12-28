@@ -1,3 +1,4 @@
+import { rankBy } from '../../core/search'
 import { computed, reactive, ref, watch, type Ref } from 'vue'
 import { act, api } from './api'
 import { abs, text } from './sanitize'
@@ -125,10 +126,11 @@ export function useStory(id: number) {
 export interface Find { q: string; state: string; cap: string; tag: string; only: string }
 export const noFind = (): Find => ({ q: '', state: '', cap: '', tag: '', only: '' })
 /** Filtro local: con el grafo en memoria no hace falta preguntar al servidor. */
-export function filterScenes(g: Graph, f: Find, fold: (s: string) => string) {
-  const q = fold(f.q.trim()), into = new Set(g.enlaces.map((l) => l.b)), from = new Set(g.enlaces.map((l) => l.a)), start = new Set(g.inicio)
-  return g.escenas.filter((e) => (!q || fold(`${e.codigo} ${e.titulo}`).includes(q)) && (!f.state || e.estado === f.state) && (!f.cap || String(e.cap ?? 0) === f.cap) && (!f.tag || e.tags.includes(Number(f.tag)))
+export function filterScenes(g: Graph, f: Find, approximate = true) {
+  const into = new Set(g.enlaces.map((l) => l.b)), from = new Set(g.enlaces.map((l) => l.a)), start = new Set(g.inicio)
+  const items = g.escenas.filter((e) => (!f.state || e.estado === f.state) && (!f.cap || String(e.cap ?? 0) === f.cap) && (!f.tag || e.tags.includes(Number(f.tag)))
     && (!f.only || (f.only === 'mark' ? !!e.marcador : f.only === 'in' ? !into.has(e.id) && !start.has(e.id) : f.only === 'out' ? !from.has(e.id) && !'MF'.includes(e.tipo) : e.control)))
+  return rankBy(items, f.q, e => e.titulo, e => String(e.codigo), undefined, approximate)
 }
 
 /** Descarga en el equipo de un texto que ya está en memoria. */

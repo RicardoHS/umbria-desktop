@@ -23,6 +23,9 @@ it('clasifica las escenas por el estado explícito y recuerda los cierres al ref
   const scenes = parseScenes(html, 1)
   b.db.putScenes(1, scenes)
   expect(byStatus(b.db.scenes(1)).map(g => g.scenes.map(s => s.id))).toEqual([[1], [2], [3]])
+  put(b, 3, [])
+  expect(b.cachedPage(3)?.finished).toBeUndefined()
+  expect(b.localScenes(1)[2].finished).toBeUndefined()
   put(b, 3, [], 1, { escena_finalizada: '1' })
   b.db.putScenes(1, scenes)
   expect(b.cachedPage(3)?.finished).toBe(true)
@@ -118,10 +121,17 @@ it('una partida ya descargada solo se revisa donde hay novedades, y entera una v
   b.db.setKv('games', [{ id: 1, title: 'P', unread: 1, news: [{ id: 7, title: 'Taberna', cantidad: 1, fecha: new Date().toISOString() }] }])
   expect(await visit()).toBeGreaterThan(0)
   b.db.setKv('games', [{ id: 1, title: 'P', unread: 0, news: [] }])
+  // La consulta de novedades solo rejuveneció la última página.
+  web.msgs[0].texto = '<p>Faro antiguo</p>'
   await vi.advanceTimersByTimeAsync(6 * DAY)
-  expect(await visit()).toBe(0)
-  await vi.advanceTimersByTimeAsync(2 * DAY)
   expect(await visit()).toBeGreaterThan(0)
+  expect(b.search({ q: '"Faro antiguo"' }).hits.map(h => h.id)).toEqual([101])
+  expect(await visit()).toBe(0)
+  web.msgs[0].texto = '<p>Puerto seco</p>'
+  await b.indexGame(1)
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(b.search({ q: '"Puerto seco"' }).hits.map(h => h.id)).toEqual([101])
+  expect(b.search({ q: '"Faro antiguo"' }).hits).toEqual([])
 })
 
 it('la enciclopedia añade PNJ visibles y conserva las notas aunque se use un alias', () => {

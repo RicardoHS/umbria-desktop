@@ -30,5 +30,8 @@ export function useIndexing(games: () => number[]) {
       for (const id of ids) await attempt(api.indexGame(id, retry))
     } finally { preparing.value = false }
   }
-  return { download, busy, status, failed }
+  const progress = computed(() => selected.value.reduce((sum, p) => ({
+    done: sum.done + p.done - p.failed, total: sum.total + p.total,
+  }), { done: 0, total: 0 }))
+  return { download, busy, status, failed, progress }
 }

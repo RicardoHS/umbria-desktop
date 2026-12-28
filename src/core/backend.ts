@@ -361,7 +361,7 @@ export class Backend {
     const i = JSON.parse(s.info)
     return {
       scene, game: s.game, perPage: Number(i.per_page) || undefined, title: s.title, gameTitle: i.partida.title, page, pages: s.pages, total: s.total, target, cached: true, ts: this.db.cachedPages(scene).get(page)!,
-      canWrite: flag(i.permissions?.nuevo_mensaje) ?? false, canManage: flag(i.permissions?.gestionar_mensajes) ?? false, finished: finished(i) ?? false,
+      canWrite: flag(i.permissions?.nuevo_mensaje) ?? false, canManage: flag(i.permissions?.gestionar_mensajes) ?? false, finished: finished(i),
       messages: this.db.pageMessages(scene, page),
     }
   }
@@ -423,7 +423,7 @@ export class Backend {
    * Copia en segundo plano. Pedir mensajes los marca como leídos en el servidor,
    * así que se anota el primero sin leer y se restaura la marca al terminar.
    */
-  syncScene = (scene: number, _game?: number, full = false) => this.once(`sync:${scene}`, async () => {
+  syncScene = (scene: number, _game?: number, full = false, before = 0) => this.once(`sync:${scene}`, async () => {
     const signal = this.net.signal, known = this.db.pageInfo(scene)
     const turn = this.opened.get(scene)
     let firstUnread = 0
@@ -459,7 +459,7 @@ export class Backend {
         for (let p = last; p >= 1; p--) if ((await get(p)) && p < first.page) break
       if (full) {
         const pages = this.db.cachedPages(scene)
-        for (let p = last; p >= 1; p--) if (!pages.has(p)) await get(p)
+        for (let p = last; p >= 1; p--) if (!pages.has(p) || pages.get(p)! < before) await get(p)
       }
     } finally {
       if (!signal.aborted) await this.restoreMark(scene).catch(() => {})
@@ -496,11 +496,12 @@ export class Backend {
       const signal = this.net.signal
       let ids: number[], complete = 0
       const failed: number[] = [], latest = new Map((this.games().find(g => g.id === game)?.news ?? []).map(n => [n.id, n.fecha]))
+      const before = automatic ? Date.now() - 7 * 86_400_000 : Infinity
       if (automatic) {
         const list = await this.scenes(game, false, true)
         signal.throwIfAborted()
         // Lo nuevo ya lo anuncian las novedades. La revisión semanal recoge lo que no avisa: textos corregidos o borrados.
-        const missing = new Set(this.db.missingScenes(game, Date.now() - 7 * 86_400_000))
+        const missing = new Set(this.db.missingScenes(game, before))
         for (const [id, fecha] of latest) {
           const ts = this.db.sql.get('select max(ts) ts from messages where scene=?', id)?.ts ?? 0
           if (Date.parse(fecha) > ts) missing.add(id)
@@ -519,7 +520,7 @@ export class Backend {
       for (const id of ids) this.later(async () => {
         if (this.indexes.get(game)?.progress !== progress) return
         try {
-          await this.syncScene(id, game, true)
+          await this.syncScene(id, game, true, before)
         } catch { failed.push(id) }
         if (signal.aborted || this.indexes.get(game)?.progress !== progress) return
         this.tried.set(id, { at: Date.now(), news: latest.get(id) ?? '' })

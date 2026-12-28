@@ -6,12 +6,18 @@ import { drop as popdown } from '../lib/menu'
 import { gameMenu, sceneMenu } from '../lib/menus'
 import { attempt, front, game, open, state, tab, toast, unread } from '../lib/store'
 import { arrange, byStatus, type Order } from '../lib/timeline'
+import { useIndexing } from '../lib/indexing'
+import { shelf } from '../lib/reading'
 import { look } from '../lib/look'
 import { rankBy, when } from '../lib/util'
 import Cover from './Cover.vue'
 import Icon from './Icon.vue'
 
 const scenes = ref<Scene[]>([]), filter = ref(''), order = ref<Order>('manual'), error = ref(''), drag = ref(0), over = ref(0), busy = ref(false)
+const { status, progress, failed, busy: indexing, download } = useIndexing(() => [state.game])
+const onlyFavorites = ref(false)
+const favorite = (id: number) => look.scene.favorites && shelf.favorites.includes(id)
+const pinned = (id: number) => look.scene.favorites && shelf.pinned.includes(id)
 const folded = ref<string[]>([])
 function toggle(key: string) {
   folded.value = folded.value.includes(key) ? folded.value.filter(k => k !== key) : [...folded.value, key]
@@ -22,7 +28,7 @@ let off = () => {}
 const title = computed(() => game.value?.title ?? state.tabs.find((t) => t.kind === 'game' && t.game === state.game)?.title ?? 'Partida')
 const gm = computed(() => game.value?.role === 'director')
 watch(() => state.game, async (id) => {
-  off(); scenes.value = []; folded.value = []; error.value = ''; filter.value = ''
+  off(); onlyFavorites.value = false; scenes.value = []; folded.value = []; error.value = ''; filter.value = ''
   if (!id) return
   const refresh = async () => { const list = await api.localScenes(id); if (state.game === id) scenes.value = list }
   off = on(`scenes:${id}`, refresh)
@@ -36,8 +42,11 @@ onScopeDispose(() => off())
 const setOrder = (o: Order) => { order.value = o; api.setPref(`order:${state.game}`, o) }
 const groups = computed(() => {
   const q = filter.value.trim()
-  const items = q ? rankBy(scenes.value, q, s => s.title, s => s.meta.chapter ?? '', s => unread(s.id) ? 8 : 0, look.scene.approximate) : scenes.value
-  const list = look.scene.groupScenes ? byStatus(items) : [{ key: '', label: '', scenes: items }]
+  const source = onlyFavorites.value && look.scene.favorites ? scenes.value.filter(s => favorite(s.id)) : scenes.value
+  const items = q ? rankBy(source, q, s => s.title, s => s.meta.chapter ?? '', s => unread(s.id) ? 8 : 0, look.scene.approximate) : source
+  const rest = items.filter(s => !pinned(s.id))
+  const list = [{ key: 'pinned', label: 'Fijadas', scenes: items.filter(s => pinned(s.id)) },
+    ...look.scene.groupScenes ? byStatus(rest) : [{ key: '', label: '', scenes: rest }]]
   return list.filter(g => g.scenes.length).map(g => ({
     ...g, folded: !q && folded.value.includes(g.key),
     chapters: q ? [{ name: '', scenes: g.scenes }] : arrange(g.scenes, order.value),
@@ -75,6 +84,14 @@ async function drop(target: Scene) {
           <button v-for="[k, t, h] in ([['manual', 'Director', 'El orden que ha puesto el director'], ['story', 'Historia', 'Cronología dentro de la ficción'], ['activity', 'Reciente', 'Lo último escrito, arriba']] as const)" :key="k" :class="{ on: order === k }" :title="h" :aria-pressed="order === k" @click="setOrder(k)">{{ t }}</button>
         </div>
         <input v-if="scenes.length > 5 || filter" v-model="filter" class="field" style="margin-top: 8px" placeholder="Filtrar escenas" aria-label="Filtrar escenas" />
+        <div v-if="look.scene.favorites || (look.scene.indexProgress && progress.total)" class="row extras">
+          <button v-if="look.scene.favorites" class="ico" title="Solo favoritas · Añádelas en el menú de cada escena" aria-label="Solo favoritas" :aria-pressed="onlyFavorites" :class="{ on: onlyFavorites }" @click="onlyFavorites = !onlyFavorites"><Icon n="star" /></button>
+          <div v-if="look.scene.indexProgress && progress.total" class="grow row" :title="status">
+            <progress :value="progress.done" :max="progress.total" :aria-label="status" />
+            <small>{{ progress.done }}/{{ progress.total }}</small>
+            <button v-if="failed.length && !indexing" class="ico" aria-label="Reintentar descarga" title="Reintentar descarga" @click="download(true)"><Icon n="down" /></button>
+          </div>
+        </div>
       </header>
       <div class="scroll">
         <p v-if="error" class="empty">{{ error }}</p>
@@ -87,10 +104,10 @@ async function drop(target: Scene) {
           </button>
           <div v-if="!group.folded"><div v-for="(c, i) in group.chapters" :key="i">
           <h3 v-if="c.name" class="chap">{{ c.name }}</h3>
-          <button v-for="s in c.scenes" :key="s.id" class="sc" :class="{ on: tab?.scene === s.id, open: state.tabs.some((t) => t.scene === s.id && front(t.id)), new: unread(s.id), over: over === s.id, drag: drag === s.id }" :style="{ '--c': s.meta.color }" :draggable="gm && order === 'manual' && !filter.trim()"
+          <button v-for="s in c.scenes" :key="s.id" class="sc" :class="{ on: tab?.scene === s.id, open: state.tabs.some((t) => t.scene === s.id && front(t.id)), new: unread(s.id), over: over === s.id, drag: drag === s.id }" :style="{ '--c': s.meta.color }" :draggable="gm && !pinned(s.id) && !onlyFavorites && order === 'manual' && !filter.trim()"
             :title="s.finished ? s.title + ' · Cerrada' : s.title" @click="go(s, $event)" @auxclick.middle="go(s, $event)" v-menu="() => sceneMenu(s)"
-            @dragstart="drag = s.id" @dragend="drag = over = 0" @dragover.prevent="over = s.id" @drop.prevent="drop(s)">
-            <span v-if="s.finished" role="img" aria-label="Escena cerrada" class="closed"><Icon n="lock" /></span><span v-else class="dot" /><span class="grow cut">{{ s.title }}</span>
+            @dragstart="drag = s.id" @dragend="drag = over = 0" @dragover.prevent="over = s.id" @drop.prevent="!pinned(s.id) && drop(s)">
+            <span v-if="s.finished" role="img" aria-label="Escena cerrada" class="closed"><Icon n="lock" /></span><span v-else class="dot" /><Icon v-if="favorite(s.id)" class="fav" n="star" /><span class="grow cut">{{ s.title }}</span>
             <span v-if="unread(s.id)" class="badge">{{ unread(s.id) }}</span>
             <small v-else>{{ order === 'story' && s.meta.date ? s.meta.date.slice(0, 14) : when(s.last) }}</small>
           </button>
@@ -102,6 +119,9 @@ async function drop(target: Scene) {
   </aside>
 </template>
 <style scoped>
+.extras { margin-top: 5px; font-variant-numeric: tabular-nums; color: var(--soft) }
+.extras progress { flex: 1; width: 0; height: 6px; accent-color: var(--accent) }
+.fav, .extras .on svg { color: var(--accent); fill: currentColor; width: 15px }
 .group { display: flex; align-items: center; gap: 7px; color: var(--text); font-weight: 600; width: 100%; padding: 8px; border-radius: 7px; font-size: 13px; margin-top: 5px }
 .group:hover:enabled { background: var(--hover) }
 .group:disabled { opacity: 1 }

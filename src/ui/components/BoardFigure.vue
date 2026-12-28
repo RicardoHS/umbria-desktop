@@ -3,7 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { figCell, lifeInput, type Fig } from '../lib/board'
 import type { BoardStore } from '../lib/board-store'
 import { abs } from '../lib/sanitize'
-import { fold } from '../lib/util'
+import { look } from '../lib/look'
+import { fold, rankBy } from '../lib/util'
 import BoardIcon from './BoardIcon.vue'
 import Icon from './Icon.vue'
 import Sheet from './Sheet.vue'
@@ -14,7 +15,7 @@ const sheet = defineModel<boolean>('sheet', { default: false })
 const hp = ref(''), max = ref(''), text = ref(''), length = ref(0), adding = ref(false), can = computed(() => p.f.permiso), pcts = [30, 40, 50, 60, 70, 80, 90]
 watch(() => p.f.id, () => { hp.value = max.value = text.value = ''; adding.value = false; sheet.value = false })
 const cell = computed(() => { const c = figCell(p.s.board.value!, p.f); return `${c.x}, ${c.y}` })
-const known = computed(() => p.s.board.value!.estados.filter((e) => fold(e.descripcion).includes(fold(text.value.trim())) && !p.f.estados.some((x) => fold(x.descripcion) === fold(e.descripcion))).slice(0, 12))
+const known = computed(() => rankBy(p.s.board.value!.estados.filter(e => !p.f.estados.some(x => fold(x.descripcion) === fold(e.descripcion))), text.value, e => e.descripcion, undefined, undefined, look.scene.approximate).slice(0, 12))
 const isNew = computed(() => !!text.value.trim() && !p.s.board.value!.estados.some((e) => fold(e.descripcion) === fold(text.value.trim())))
 function setLife() { const v = lifeInput(hp.value, p.f.vida_actual ?? 0); if (v !== null) p.s.life(p.f, v, p.f.vida_maxima || Math.max(v, 1)); hp.value = '' }
 function setMax() { const v = lifeInput(max.value, p.f.vida_maxima ?? 0); if (v !== null && v >= 0) p.s.life(p.f, p.f.vida_actual ?? v, v); max.value = '' }

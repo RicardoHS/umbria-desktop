@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import type { Hit } from '../../core/types'
 import Face from '../components/Face.vue'
 import Icon from '../components/Icon.vue'
+import { keep, shelf, type Filter } from '../lib/reading'
 import { look } from '../lib/look'
 import { api } from '../lib/api'
 import { useIndexing } from '../lib/indexing'
@@ -30,8 +31,29 @@ const pending = ref(false)
 watch([q, game, scene, author, from, to, order, () => look.scene.approximate], () => {
   n++; pending.value = false; done.value = more.value = false; hits.value = []; run()
 })
-const lists = async (g: number) => { authors.value = await api.authors(g || undefined); scenes.value = g ? await api.localScenes(g) : [] }
-watch(game, (g) => { author.value = ''; scene.value = 0; lists(g) })
+const lists = async (g: number) => {
+  const [people, list] = await Promise.all([api.authors(g || undefined), g ? api.localScenes(g) : []])
+  if (game.value === g) { authors.value = people; scenes.value = list }
+}
+watch(game, (g) => { author.value = ''; scene.value = 0; lists(g) }, { flush: 'sync' })
+const naming = ref(false), name = ref('')
+function saveFilter() {
+  const title = name.value.trim()
+  if (!title || !ready.value) return
+  const row: Filter = { name: title, q: q.value, game: game.value, scene: scene.value, author: author.value, from: from.value, to: to.value, order: order.value }
+  attempt(keep('filters', [row, ...shelf.filters.filter(f => f.name !== title)]))
+  naming.value = false
+}
+function recall(f: Filter) {
+  game.value = f.game
+  scene.value = f.scene
+  author.value = f.author
+  q.value = f.q
+  from.value = f.from
+  to.value = f.to
+  order.value = f.order
+  naming.value = false
+}
 watch(() => p.active, (a) => { if (a && state.active === p.tab.id) setTimeout(() => input.value?.focus()) })
 onMounted(async () => { lists(game.value); input.value?.focus(); total.value = (await api.stats())!.messages; if (ready.value) run() })
 const next = async () => {
@@ -64,6 +86,17 @@ watch(busy, async (running) => {
       <label class="c soft">Desde<input v-model="from" type="date" class="field" /></label><label class="c soft">hasta<input v-model="to" type="date" class="field" /></label>
       <select v-model="order" class="field" aria-label="Orden"><option value="rank">Lo más parecido primero</option><option value="new">Lo más nuevo primero</option><option value="old">Lo más antiguo primero</option></select>
     </div>
+    <div v-if="look.scene.savedSearches" class="row saved">
+      <button v-if="!naming" class="btn quiet" :disabled="!ready" @click="name = q.trim().slice(0, 60) || author; naming = true"><Icon n="star" />Guardar búsqueda</button>
+      <form v-else class="row" @submit.prevent="saveFilter" @keydown.esc="naming = false">
+        <input v-model="name" class="field" placeholder="Nombre del filtro" aria-label="Nombre del filtro" maxlength="60" />
+        <button class="btn" :disabled="!name.trim() || !ready">{{ shelf.filters.some(f => f.name === name.trim()) ? 'Reemplazar' : 'Guardar' }}</button>
+        <button type="button" class="ico" aria-label="Cancelar" @click="naming = false"><Icon n="close" /></button>
+      </form>
+      <span v-for="f in shelf.filters" :key="f.name" class="chip"><button class="cut" @click="recall(f)">{{ f.name }}</button>
+        <button class="ico" :aria-label="'Eliminar filtro ' + f.name" @click="attempt(keep('filters', shelf.filters.filter(x => x.name !== f.name)))"><Icon n="close" /></button>
+      </span>
+    </div>
     <p v-if="done && hits.length" class="hint" aria-live="polite">{{ hits.length }}{{ more ? ' o más' : '' }} {{ hits.length === 1 ? 'resultado' : 'resultados' }} en {{ ms < 1 ? 'menos de 1' : Math.round(ms) }} ms</p>
     <div v-if="hits.length" class="hits"><button v-for="h in hits" :key="h.id" v-menu="() => [...placeItems(place(h)), '-', { t: 'Copiar enlace al mensaje', i: 'link', run: () => copy(`${SITE}/partidas/mensaje/${h.id}`) }, { t: `Solo lo que dice ${h.author}`, i: 'user', run: () => { author = h.author } }]" @click="go(h, $event)" @auxclick.middle="open(place(h), true)">
       <Face :src="h.face" :name="h.author" /><span class="grow"><span class="row"><strong class="cut">{{ h.author }}</strong><small v-if="h.similar" class="chip">Similar</small><span class="soft cut grow">{{ h.sceneTitle }}{{ game ? '' : ` · ${h.gameTitle}` }}</span><span class="soft">{{ when(h.ts) }}</span></span><span class="prose small"><template v-for="(x, i) in parts(h.snippet)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span></span></button></div>
@@ -73,6 +106,9 @@ watch(busy, async (running) => {
   </div></div>
 </template>
 <style scoped>
+.saved { flex-wrap: wrap; margin-bottom: 12px }
+.saved .chip { max-width: 240px; padding: 0 0 0 10px }
+.saved .chip button:hover { color: var(--accent) }
 .big { display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--raise) } .big:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint) } .big input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 13px 0; font-size: 17px } .big svg { color: var(--soft) }
 .hits { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px } .hits > button { display: flex; gap: 14px; padding: 12px; margin: 0 -12px; border-radius: 12px; align-items: flex-start; min-width: 0 } .hits > button:hover { background: var(--hover) } .hits .face { width: 52px; height: 59px; border-radius: 10px; font-size: 17px } .hits .prose { display: block; margin-top: 2px } mark { border-radius: 3px; font-weight: 600 } .grow { min-width: 0 }
 </style>
