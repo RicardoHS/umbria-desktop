@@ -11,6 +11,7 @@ import { Backend, EXPOSED } from '../core/backend'
 import { route } from '../ui/lib/route'
 import { Realtime } from './chat'
 import { webShortcut } from '../core/shortcuts'
+import { register } from '../core/register'
 import { requestReset } from '../core/recover'
 import { fetchImage, saveDownload, saveEpub, savePdf } from './files'
 import { prepareLinux } from './linux'
@@ -286,6 +287,11 @@ function controlWindow(action: unknown) {
   return windowState()
 }
 const SHELL: Record<string, (arg: any) => unknown> = {
+  register: (data) => {
+    const { backend } = need()
+    if (backend.user) throw new Error('Cierra la sesión antes de crear otra cuenta.')
+    return register(backend.net, data)
+  },
   recover: (who) => requestReset(need().backend.net, String(who)),
   download: ({ path, name }) => {
     if (!need().backend.user) throw new Error('Vuelve a iniciar sesión.')
