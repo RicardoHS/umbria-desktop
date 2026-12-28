@@ -174,7 +174,7 @@ it('el zip se abre con una herramienta ajena y conserva nombres y contenido', as
   const f = join(dir(), 'a.zip')
   writeFileSync(f, await zip([{ name: 'mimetype', data: 'application/epub+zip', store: true }, { name: 'OEBPS/ñ.txt', data: 'hola '.repeat(500) }]))
   expect(readFileSync(f).subarray(30, 58).toString()).toBe('mimetypeapplication/epub+zip')
-  const out = execFileSync('python3', ['-I', '-c', "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(z.namelist()[1],len(z.read(z.namelist()[1])))", f], { env: { ...process.env, PYTHONIOENCODING: 'utf8' } }).toString().trim()
+  const out = execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-I', '-X', 'utf8', '-c', "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(z.namelist()[1],len(z.read(z.namelist()[1])))", f], { env: { ...process.env, PYTHONIOENCODING: 'utf8' } }).toString().trim()
   expect(out).toBe('OEBPS/ñ.txt 2500')
 })
 

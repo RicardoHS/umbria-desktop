@@ -22,7 +22,8 @@ it('la contraseña protege la clave, no se guarda y se puede cambiar o quitar', 
   await v.setPass('corcho lluvia')
   expect(readFileSync(f, 'utf8')).not.toContain(key)
   expect(readFileSync(f, 'utf8')).not.toContain('corcho')
-  expect(statSync(f).mode & 0o077).toBe(0)
+  // Windows protege los archivos mediante ACL, sin los bits de acceso de grupo POSIX.
+  if (process.platform !== 'win32') expect(statSync(f).mode & 0o077).toBe(0)
   const again = new Vault(f)
   expect(await again.open()).toBeNull()
   expect(again.unlock('otra cosa')).toBe(false)

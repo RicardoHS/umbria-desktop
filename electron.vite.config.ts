@@ -7,7 +7,7 @@ const r = (p: string) => resolve(import.meta.dirname, p)
 const out = process.env.UMBRIA_OUT ?? 'dist'
 const cjs = { format: 'cjs' as const, entryFileNames: '[name].cjs' }
 export default defineConfig({
-  main: { build: { outDir: `${out}/main`, rollupOptions: { input: { main: r('src/main/main.ts') }, output: cjs } } },
+  main: { define: { __MAC_SIGNED__: JSON.stringify(process.platform === 'darwin' && process.env.UMBRIA_MAC_SIGNED === '1') }, build: { outDir: `${out}/main`, rollupOptions: { input: { main: r('src/main/main.ts') }, output: cjs } } },
   preload: { build: { outDir: `${out}/preload`, rollupOptions: { input: { preload: r('src/preload/preload.ts') }, output: cjs } } },
   renderer: {
     root: 'src/ui',

@@ -32,7 +32,7 @@ const action = (name: string) => attempt(shell('update', name))
     <div v-if="u.state === 'downloading'" class="row progress"><progress :value="u.percent ?? 0" max="100" aria-label="Descarga de la actualización" />{{ u.percent ?? 0 }} %</div>
     <div v-else class="row actions">
       <button class="btn quiet" @click="hidden = id">Más tarde</button>
-      <button v-if="u.state === 'available'" class="btn main" @click="action('download')">Descargar actualización</button>
+      <button v-if="u.state === 'available'" class="btn main" @click="action('download')">{{ u.manualInstall ? 'Abrir descargas' : 'Descargar actualización' }}</button>
       <button v-else-if="u.state === 'ready'" class="btn main" @click="action('install')">Reiniciar y actualizar</button>
       <button v-else class="btn main" @click="action('check')">Reintentar</button>
     </div>

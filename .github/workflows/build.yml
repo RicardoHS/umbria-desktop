@@ -1,42 +1,91 @@
 name: build
 on:
-  push: { tags: ['v*'] }
+  push:
+    tags: ['v*']
   workflow_dispatch:
-permissions: { contents: read }
+permissions:
+  contents: read
 jobs:
   build:
     strategy:
       fail-fast: false
-      matrix: { os: [ubuntu-latest, windows-latest, macos-latest] }
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
+      - name: Comprobar la versión de la etiqueta
+        if: github.ref_type == 'tag'
+        run: node -e "if ('v'+require('./package.json').version !== process.env.GITHUB_REF_NAME) process.exit(1)"
       - run: npm ci
       - run: npm run check
-      - run: npm test
-      # Sin certificado de Apple se firma en local, para que al menos arranque en Apple Silicon.
-      # Las copias instaladas buscan versiones nuevas en las publicaciones de este mismo repositorio.
-      - run: npm run dist -- --publish never -c.publish.provider=github -c.publish.owner=${{ github.repository_owner }} -c.publish.repo=${{ github.event.repository.name }} ${{ matrix.os == 'macos-latest' && secrets.CSC_LINK == '' && '-c.mac.identity=- -c.mac.hardenedRuntime=false' || '' }}
+      - run: npm test -- --maxWorkers=2
+      - name: Empaquetar Windows y Linux
+        if: runner.os != 'macOS'
+        run: npm run dist -- --publish never
+      - name: Empaquetar macOS para Intel y Apple Silicon
+        if: runner.os == 'macOS'
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [[ -z "$CSC_LINK" ]]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            npm run dist -- --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false
+          else
+            : "${APPLE_ID:?Falta APPLE_ID}" "${APPLE_APP_SPECIFIC_PASSWORD:?Falta APPLE_APP_SPECIFIC_PASSWORD}" "${APPLE_TEAM_ID:?Falta APPLE_TEAM_ID}"
+            UMBRIA_MAC_SIGNED=1 npm run dist -- --publish never -c.forceCodeSigning=true
+            for app in release/mac*/*.app; do
+              codesign --verify --deep --strict "$app"
+              codesign -dv --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'
+              xcrun stapler validate "$app"
+            done
+          fi
+      - name: Comprobar el canal integrado y los manifiestos
+        shell: bash
+        run: node scripts/release.mjs --check
       - uses: actions/upload-artifact@v4
         with:
           name: umbria-${{ matrix.os }}
           if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
           path: |
-            release/umbria-desktop-*
+            release/umbria-desktop-*.exe
+            release/umbria-desktop-*.blockmap
+            release/umbria-desktop-*.zip
+            release/umbria-desktop-*.dmg
+            release/umbria-desktop-*.AppImage
+            release/umbria-desktop-*.deb
             release/latest*.yml
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
+  draft:
+    if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
-    permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
       - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
-      # Queda como borrador: nadie se actualiza hasta que alguien lo revise y lo publique.
-      - run: gh release create "$GITHUB_REF_NAME" out/* --draft --generate-notes --repo "$GITHUB_REPOSITORY"
-        env: { GH_TOKEN: '${{ github.token }}' }
+        with: { path: release, merge-multiple: true, pattern: 'umbria-*' }
+      - name: Validar y preparar el borrador en el canal público
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [[ -n "$GH_TOKEN" ]]; then
+            node scripts/release.mjs --draft
+          else
+            node scripts/release.mjs --validate
+            echo "Con GitHub CLI en tu equipo, ejecuta npm run release:draft -- $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -1,6 +1,6 @@
 {
   "name": "umbria-desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "main": "dist/main/main.cjs",
@@ -18,7 +18,8 @@
     "vitest": "^5.1.2",
     "vue": "^3.5.48",
     "vue-tsc": "^3.4.5",
-    "electron-updater": "^6.8.1"
+    "electron-updater": "^6.8.1",
+    "js-yaml": "^4.3.3"
   },
   "scripts": {
     "dev": "electron-vite dev",
@@ -26,12 +27,18 @@
     "start": "electron-vite preview",
     "test": "vitest run --test-timeout=20000",
     "check": "vue-tsc --noEmit -p .",
-    "dist": "electron-vite build && electron-builder"
+    "dist": "electron-vite build && electron-builder",
+    "release:draft": "node scripts/release.mjs"
   },
   "description": "Cliente de escritorio para Comunidad Umbría",
   "build": {
     "appId": "com.comunidadumbria.desktop",
     "productName": "Umbria Desktop",
+    "publish": {
+      "provider": "github",
+      "owner": "RicardoHS",
+      "repo": "umbria-desktop-releases"
+    },
     "directories": {
       "output": "release"
     },

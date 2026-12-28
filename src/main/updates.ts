@@ -3,15 +3,13 @@ import updater from 'electron-updater'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-export interface UpdateState { state: 'off' | 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'; version?: string; percent?: number; message?: string; at?: number; current: string }
-const RELEASES = 'https://github.com/RicardoHS/umbria-desktop/releases/latest'
+export interface UpdateState { state: 'off' | 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'; version?: string; percent?: number; message?: string; at?: number; current: string; manualInstall?: boolean }
+const RELEASES = 'https://github.com/RicardoHS/umbria-desktop-releases/releases/latest'
 export type UpdateMode = 'auto' | 'ask' | 'manual'
 
-/**
- * macOS solo deja que una aplicación se sustituya a sí misma si está firmada con un certificado de Apple, que es de pago.
- * Allí se avisa igual, y la descarga se abre en el navegador.
- */
-const MAC = process.platform === 'darwin'
+// Solo los paquetes verificados con Developer ID pueden instalar la actualización de Mac.
+declare const __MAC_SIGNED__: boolean
+const MANUAL = process.platform === 'darwin' && !(typeof __MAC_SIGNED__ !== 'undefined' && __MAC_SIGNED__)
 
 /** El canal lo determina el paquete. Solo se consulta el ajuste después de desbloquear los datos. */
 export class Updates {
@@ -20,16 +18,18 @@ export class Updates {
   private started = false
   private restarting = false
   get installing() { return this.restarting }
-  constructor(private emit: (s: UpdateState) => void, private mode: () => UpdateMode | null, private byHand = MAC) {}
+  constructor(private emit: (s: UpdateState) => void, private mode: () => UpdateMode | null, private byHand = MANUAL) {
+    this.state.manualInstall = byHand
+  }
 
   private set(s: Omit<UpdateState, 'current'>) {
-    this.state = { current: this.state.current, ...s }
+    this.state = { current: this.state.current, manualInstall: this.byHand, ...s }
     this.emit(this.state)
   }
   private failed = (e: Error) => {
     this.restarting = false
     if (this.state.state === 'error') return
-    this.set({ state: 'error', message: /404|latest.*yml/i.test(e.message) ? 'Todavía no hay versiones publicadas.' : 'No se ha podido actualizar. Vuelve a intentarlo más tarde.' })
+    this.set({ state: 'error', message: /404|no published versions/i.test(e.message) ? 'Todavía no hay versiones publicadas.' : 'No se ha podido actualizar. Vuelve a intentarlo más tarde.' })
   }
   start() {
     if (this.started || !app.isPackaged || !existsSync(join(process.resourcesPath, 'app-update.yml'))) return
@@ -71,7 +71,7 @@ export class Updates {
   }
   async download() {
     if (!this.mode() || this.state.state !== 'available') return
-    if (this.byHand) { shell.openExternal(RELEASES); return }
+    if (this.byHand) return shell.openExternal(RELEASES)
     this.set({ ...this.state, state: 'downloading', percent: 0 })
     try { await updater.autoUpdater.downloadUpdate() }
     catch (e) { this.failed(e as Error) }
