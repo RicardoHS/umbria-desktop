@@ -22,7 +22,8 @@ jobs:
       - name: Comprobar la versión de la etiqueta
         if: github.ref_type == 'tag'
         run: node -e "if ('v'+require('./package.json').version !== process.env.GITHUB_REF_NAME) process.exit(1)"
-      - run: npm ci
+      # SQLite ya contiene los binarios nativos para los cuatro destinos y no requiere node-gyp.
+      - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm test -- --maxWorkers=2
       - name: Empaquetar Windows y Linux
