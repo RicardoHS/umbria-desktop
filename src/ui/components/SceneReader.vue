@@ -2,11 +2,11 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { PageData } from '../../core/types'
 import { api } from '../lib/api'
-import { look } from '../lib/look'
+import { hint, look } from '../lib/look'
 import { locate, sceneMap, type Position } from '../lib/scene-map'
 import { place, record } from '../lib/reading'
 import { attempt, beforeRefresh, state, toast } from '../lib/store'
-import { mod } from '../lib/util'
+import { action } from '../../core/shortcuts'
 import Icon from './Icon.vue'
 import SceneMinimap from './SceneMinimap.vue'
 
@@ -129,7 +129,7 @@ function go() {
 function shortcuts(e: KeyboardEvent) {
   if (!p.active || !p.focused || !ready.value || !look.scene.shortcuts || state.palette || e.defaultPrevented || e.isComposing || e.repeat) return
   if ((e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable=true],dialog,.modal') || document.querySelector('dialog[open],.veil')) return
-  if (!e.altKey && !e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') {
+  if (action(e, look.bindings) === 'jump') {
     e.preventDefault()
     ask()
   }
@@ -147,7 +147,7 @@ watch(() => p.active, (active) => { if (!active) dialog.value?.close() })
   </div>
   <div v-if="ready && look.scene.navigation" class="navigator" role="group" aria-label="Navegar por la escena">
     <button v-if="history.length" :disabled="busy" title="Volver al punto anterior" aria-label="Volver al punto anterior" @click="jump(history.at(-1)!, true)"><Icon n="back" /><span>Volver</span></button>
-    <button class="where" :disabled="busy" :title="look.scene.shortcuts ? `Ir a un mensaje o página (${mod} G)` : 'Ir a un mensaje o página'" aria-label="Ir a un mensaje o página" @click="ask">
+    <button class="where" :disabled="busy" :title="look.scene.shortcuts ? `Ir a un mensaje o página (${hint('jump')})` : 'Ir a un mensaje o página'" aria-label="Ir a un mensaje o página" @click="ask">
       <span>Mensaje</span> {{ number.toLocaleString('es') }} / {{ map.total.toLocaleString('es') }} <Icon n="next" />
     </button>
     <span class="space" />

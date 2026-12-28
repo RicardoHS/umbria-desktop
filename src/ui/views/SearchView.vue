@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import type { Hit } from '../../core/types'
+import ServerSearch from '../components/ServerSearch.vue'
 import Face from '../components/Face.vue'
 import Icon from '../components/Icon.vue'
 import { keep, shelf, type Filter } from '../lib/reading'
@@ -91,17 +92,18 @@ watch(busy, async (running) => {
       <form v-else class="row" @submit.prevent="saveFilter" @keydown.esc="naming = false">
         <input v-model="name" class="field" placeholder="Nombre del filtro" aria-label="Nombre del filtro" maxlength="60" />
         <button class="btn" :disabled="!name.trim() || !ready">{{ shelf.filters.some(f => f.name === name.trim()) ? 'Reemplazar' : 'Guardar' }}</button>
-        <button type="button" class="ico" aria-label="Cancelar" @click="naming = false"><Icon n="close" /></button>
+        <button type="button" class="ico" aria-label="Cancelar" @click="naming = false"><Icon n="x" /></button>
       </form>
       <span v-for="f in shelf.filters" :key="f.name" class="chip"><button class="cut" @click="recall(f)">{{ f.name }}</button>
-        <button class="ico" :aria-label="'Eliminar filtro ' + f.name" @click="attempt(keep('filters', shelf.filters.filter(x => x.name !== f.name)))"><Icon n="close" /></button>
+        <button class="ico" :aria-label="'Eliminar filtro ' + f.name" @click="attempt(keep('filters', shelf.filters.filter(x => x.name !== f.name)))"><Icon n="x" /></button>
       </span>
     </div>
+    <ServerSearch :game="game" :q="q" />
     <p v-if="done && hits.length" class="hint" aria-live="polite">{{ hits.length }}{{ more ? ' o más' : '' }} {{ hits.length === 1 ? 'resultado' : 'resultados' }} en {{ ms < 1 ? 'menos de 1' : Math.round(ms) }} ms</p>
     <div v-if="hits.length" class="hits"><button v-for="h in hits" :key="h.id" v-menu="() => [...placeItems(place(h)), '-', { t: 'Copiar enlace al mensaje', i: 'link', run: () => copy(`${SITE}/partidas/mensaje/${h.id}`) }, { t: `Solo lo que dice ${h.author}`, i: 'user', run: () => { author = h.author } }]" @click="go(h, $event)" @auxclick.middle="open(place(h), true)">
       <Face :src="h.face" :name="h.author" /><span class="grow"><span class="row"><strong class="cut">{{ h.author }}</strong><small v-if="h.similar" class="chip">Similar</small><span class="soft cut grow">{{ h.sceneTitle }}{{ game ? '' : ` · ${h.gameTitle}` }}</span><span class="soft">{{ when(h.ts) }}</span></span><span class="prose small"><template v-for="(x, i) in parts(h.snippet)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span></span></button></div>
     <button v-if="more" class="btn" style="margin-top: 12px" @click="next" :disabled="pending">Ver más</button>
-    <p v-if="status" role="status" class="hint">{{ status }} <button v-if="failed.length && !busy" class="btn quiet" @click="download(true)">Reintentar solo las fallidas</button></p>
+    <p v-if="status && (look.scene.indexProgress || failed.length)" role="status" class="hint">{{ status }} <button v-if="failed.length && !busy" class="btn quiet" @click="download(true)">Reintentar solo las fallidas</button></p>
     <div v-if="!hits.length" class="empty"><h2>{{ done ? 'Sin resultados en este equipo' : 'Buscador' }}</h2>{{ total }} mensajes guardados. Se busca solo en lo que ya se ha descargado.<br /><button class="btn" :disabled="busy || (!game && !state.games.length)" @click="download()">{{ busy ? 'Descargando…' : game ? 'Descargar esta partida entera' : 'Descargar todas mis partidas' }}</button></div>
   </div></div>
 </template>

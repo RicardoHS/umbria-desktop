@@ -17,6 +17,7 @@ import TabBar from './components/TabBar.vue'
 import WikiCard from './components/WikiCard.vue'
 import WikiForm from './components/WikiForm.vue'
 import { api, on, shell } from './lib/api'
+import { action } from '../core/shortcuts'
 import { look, stepZoom } from './lib/look'
 import { webUrl } from './lib/weburl'
 import { activate, boot, close, follow, front, moveTab, open, openAside, paneTabs, refreshApp, reopen, saveLayout, split, state, step, tab, toast, unsplit, type Kind } from './lib/store'
@@ -65,7 +66,9 @@ const side = computed(() => (narrow.value ? peek.value : state.side))
 const toggleSide = () => { if (narrow.value) peek.value = !peek.value; else { state.side = !state.side; saveLayout() } }
 
 function key(e: KeyboardEvent) {
-  if (!e.altKey && !e.shiftKey && (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r'))) {
+  if (e.defaultPrevented || e.isComposing) return
+  const cmd = action(e, look.bindings)
+  if (cmd === 'refresh') {
     e.preventDefault()
     if (!e.repeat) refreshApp()
     return
@@ -76,19 +79,28 @@ function key(e: KeyboardEvent) {
   if (e.key === 'Tab' && e.ctrlKey) return go(() => step(e.shiftKey ? -1 : 1))
   if (e.altKey && !m && e.key === 'ArrowLeft') return go(back)
   if (e.altKey && !m && e.key === 'ArrowRight') return go(forth)
+  if (cmd) {
+    const typing = (e.target as HTMLElement)?.isContentEditable
+    if (typing && (k === 'b' || k === 'k') && !e.shiftKey) return
+    if (cmd === 'jump') return // Lo recibe la escena activa, fuera del editor.
+    e.preventDefault()
+    if (e.repeat) return
+    switch (cmd) {
+      case 'palette': state.palette = e.shiftKey || !state.palette; return
+      case 'search': open({ kind: 'search', title: 'Buscar' }); return
+      case 'compose': dispatchEvent(new Event('compose')); return
+      case 'close': close(); return
+      case 'reopen': reopen(); return
+      case 'side': toggleSide(); return
+      case 'panel': state.panel = !state.panel; saveLayout(); return
+      case 'split': toggleSplit(); return
+    }
+  }
   if (!m || e.altKey) return
   if (k === '+' || k === '=') return go(() => stepZoom(1))
   if (k === '-') return go(() => stepZoom(-1))
   if (k === '0') return go(() => stepZoom(0))
-  if (k === '\\') return go(toggleSplit)
-  const typing = (e.target as HTMLElement).isContentEditable
-  if (e.shiftKey) { if (k === 'f') go(() => open({ kind: 'search', title: 'Buscar' })); else if (k === 't') go(reopen); else if (k === 'p') go(() => { state.palette = true }); return }
-  if (k === 'p' || (k === 'k' && !typing)) go(() => { state.palette = !state.palette })
-  else if (k === 'w') go(() => close())
-  else if (k === 'n') go(() => dispatchEvent(new Event('compose')))
-  else if (k === 'b' && !typing) go(toggleSide)
-  else if (k === 'j') go(() => { state.panel = !state.panel; saveLayout() })
-  else if (/^[1-9]$/.test(k)) go(() => { const l = paneTabs(state.pane), t = k === '9' ? l.at(-1) : l[+k - 1]; if (t) activate(t.id) })
+  if (/^[1-9]$/.test(k)) go(() => { const l = paneTabs(state.pane), t = k === '9' ? l.at(-1) : l[+k - 1]; if (t) activate(t.id) })
 }
 /** Ningún enlace saca de la aplicación por accidente: los de Umbría abren pestaña y los demás, el navegador. */
 function link(e: MouseEvent) {

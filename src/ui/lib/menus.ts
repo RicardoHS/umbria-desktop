@@ -1,5 +1,5 @@
 import { shelf, flagScene, place, star } from './reading'
-import { look } from './look'
+import { hint, look } from './look'
 import type { Msg } from '../../core/types'
 import { api, shell } from './api'
 import type { Items } from './menu'
@@ -46,9 +46,9 @@ export function tabMenu(t: Tab): Items {
   const n = (t.pane ?? 0) as 0 | 1, mates = paneTabs(n), i = mates.indexOf(t), others = mates.filter((x) => x !== t && !x.pin), right = mates.slice(i + 1).filter((x) => !x.pin)
   const g = t.game ? state.games.find((x) => x.id === t.game) : undefined
   return [
-    { t: 'Cerrar', i: 'x', k: `${mod} W`, run: () => close(t.id) }, { t: 'Cerrar las demás', off: !others.length, run: () => { closeMany(others); activate(t.id) } }, { t: 'Cerrar las de la derecha', off: !right.length, run: () => closeMany(right) },
+    { t: 'Cerrar', i: 'x', k: hint('close'), run: () => close(t.id) }, { t: 'Cerrar las demás', off: !others.length, run: () => { closeMany(others); activate(t.id) } }, { t: 'Cerrar las de la derecha', off: !right.length, run: () => closeMany(right) },
     t.game && { t: 'Cerrar las de esta partida', run: () => closeMany(state.tabs.filter((x) => x.game === t.game)) },
-    { t: 'Reabrir la última cerrada', i: 'back', k: `${mod} ⇧ T`, off: !canReopen(), run: reopen },
+    { t: 'Reabrir la última cerrada', i: 'back', k: hint('reopen'), off: !canReopen(), run: reopen },
     '-',
     { t: 'Fijar', i: 'pin', on: t.pin, run: () => pin(t.id) }, { t: n ? 'Mover al lado izquierdo' : 'Mover al lado derecho', i: 'split', run: () => moveTab(t.id, n ? 0 : 1) }, split.value && { t: 'Juntar los dos lados', run: unsplit },
     '-',

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hint } from '../lib/look'
 import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { Hit, Msg } from '../../core/types'
 import { api, shell } from '../lib/api'
@@ -22,7 +23,7 @@ const scope = computed(() => state.games.find((g) => g.id === state.game))
 
 const go = (kind: any, title: string, x = {}) => () => open({ kind, title, ...x })
 const actions = computed<Item[]>(() => [
-  ...(tab.value?.kind === 'scene' ? [{ t: 'Escribir en esta escena', i: 'edit', k: `${mod} N`, run: () => { dispatchEvent(new Event('compose')) } }] : []),
+  ...(tab.value?.kind === 'scene' ? [{ t: 'Escribir en esta escena', i: 'edit', k: hint('compose'), run: () => { dispatchEvent(new Event('compose')) } }] : []),
   ...(state.game ? [
     { t: 'Descargar la partida para buscar en ella', i: 'down', run: () => { attempt(api.indexGame(state.game)); toast('Descargando en segundo plano…') } },
     { t: 'Chat de la partida', i: 'chat', run: go('chat', 'Chat', { game: state.game }) }, { t: 'Enciclopedia de la partida', i: 'wiki', run: go('wiki', 'Enciclopedia', { game: state.game }) },
@@ -31,11 +32,11 @@ const actions = computed<Item[]>(() => [
   ] : []),
   { t: 'Inicio', i: 'home', run: go('home', 'Inicio') }, { t: 'Mensajes privados', i: 'mail', run: go('inbox', 'Mensajes') }, { t: 'Foro', i: 'forum', run: go('forum', 'Foro') },
   { t: 'Buscar partida para jugar', i: 'compass', run: go('finder', 'Buscar partida') }, { t: 'Nueva partida', i: 'plus', run: () => { state.newGame = true } },
-  { t: 'Refrescar la aplicación', i: 'clock', k: `F5 · ${mod} R`, run: refreshApp },
-  { t: 'Comprobar novedades ahora', i: 'clock', run: () => { attempt(api.refreshNews().then(() => toast('Todo al día.'))) } }, { t: 'Reabrir la última pestaña cerrada', i: 'back', k: `${mod} ⇧ T`, run: reopen },
-  { t: split.value ? 'Juntar los dos lados' : 'Partir la ventana en dos', i: 'split', k: `${mod} \\`, run: () => (split.value ? unsplit() : tab.value && openAside({ kind: 'home', title: 'Inicio' })) },
+  { t: 'Refrescar la aplicación', i: 'clock', k: 'F5 · ' + hint('refresh'), run: refreshApp },
+  { t: 'Comprobar novedades ahora', i: 'clock', run: () => { attempt(api.refreshNews().then(() => toast('Todo al día.'))) } }, { t: 'Reabrir la última pestaña cerrada', i: 'back', k: hint('reopen'), run: reopen },
+  { t: split.value ? 'Juntar los dos lados' : 'Partir la ventana en dos', i: 'split', k: hint('split'), run: () => (split.value ? unsplit() : tab.value && openAside({ kind: 'home', title: 'Inicio' })) },
   { t: 'Agrandar la aplicación', i: 'plus', k: `${mod} +`, run: () => stepZoom(1) }, { t: 'Reducir la aplicación', i: 'text', k: `${mod} −`, run: () => stepZoom(-1) },
-  { t: 'Mostrar u ocultar escenas', i: 'side', k: `${mod} B`, run: () => { state.side = !state.side; saveLayout() } }, { t: 'Mostrar u ocultar fichas', i: 'panel', k: `${mod} J`, run: () => { state.panel = !state.panel; saveLayout() } },
+  { t: 'Mostrar u ocultar escenas', i: 'side', k: hint('side'), run: () => { state.side = !state.side; saveLayout() } }, { t: 'Mostrar u ocultar fichas', i: 'panel', k: hint('panel'), run: () => { state.panel = !state.panel; saveLayout() } },
   { t: 'Área privada', i: 'user', run: go('account', 'Área privada') }, { t: 'Bloquear la aplicación', i: 'lock', run: async () => { if ((await shell('vault')).mode === 'pass') shell('lock'); else { toast('Antes tienes que poner una contraseña.'); open({ kind: 'settings', title: 'Ajustes' }) } } }, { t: 'Buscar una versión nueva', i: 'down', run: () => { shell('update', 'check'); open({ kind: 'settings', title: 'Ajustes' }) } },
   { t: 'Tema claro', i: 'eye', run: () => shell('theme', 'light') }, { t: 'Tema oscuro', i: 'eye', run: () => shell('theme', 'dark') }, { t: 'Informar de un error', i: 'bug', run: () => { state.report = true } }, { t: 'Ajustes', i: 'gear', run: go('settings', 'Ajustes') },
   ...WEB.flatMap((g) => g.l).map((x) => ({ t: x.t, s: x.d, i: 'grid', run: () => { openUrl(x.u, x.t) } })),
@@ -107,7 +108,7 @@ const options = (e: MouseEvent, x: Item) => { const p = x.place; if (p?.kind ===
 <template>
   <div ref="box" class="sb" :class="{ open: state.palette }">
     <div class="in" @mousedown="state.palette = true"><Icon n="search" /><input ref="input" v-model="q" type="text" placeholder="Buscar escenas, partidas y mensajes" aria-label="Buscar en todo" role="combobox" :aria-expanded="state.palette" aria-controls="sb-list" autocomplete="off" spellcheck="false" @focus="state.palette = true" @keydown="key" />
-      <button v-if="state.palette && scope" class="chip" :class="{ on: here }" :title="scope.title" :aria-pressed="here" @mousedown.prevent.stop="here = !here">Solo esta partida</button><button v-if="q" class="ico" title="Borrar" aria-label="Borrar" @mousedown.prevent.stop="q = ''"><Icon n="x" /></button><kbd v-else-if="!state.palette">{{ mod }} P</kbd></div>
+      <button v-if="state.palette && scope" class="chip" :class="{ on: here }" :title="scope.title" :aria-pressed="here" @mousedown.prevent.stop="here = !here">Solo esta partida</button><button v-if="q" class="ico" title="Borrar" aria-label="Borrar" @mousedown.prevent.stop="q = ''"><Icon n="x" /></button><kbd v-else-if="!state.palette">{{ hint('palette') }}</kbd></div>
     <div v-if="state.palette" class="panel">
       <div class="cols">
         <div id="sb-list" ref="list" class="res" role="listbox">

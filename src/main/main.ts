@@ -10,7 +10,9 @@ import { ALERTS, notices, turnNotice, type Alerts, type Notice } from '../core/a
 import { Backend, EXPOSED } from '../core/backend'
 import { route } from '../ui/lib/route'
 import { Realtime } from './chat'
-import { fetchImage, saveEpub, savePdf } from './files'
+import { webShortcut } from '../core/shortcuts'
+import { requestReset } from '../core/recover'
+import { fetchImage, saveDownload, saveEpub, savePdf } from './files'
 import { prepareLinux } from './linux'
 import { guardCookies, restoreCookies } from './session'
 import { openSql } from './sql'
@@ -241,10 +243,10 @@ function createWindow(hidden = false) {
     // Los atajos de la aplicación siguen valiendo con el foco dentro de la página.
     wc.on('before-input-event', (e, i) => {
       if (i.type !== 'keyDown') return
-      const refresh = !i.shift && !i.alt && (i.key === 'F5' || ((i.control || i.meta) && i.key.toLowerCase() === 'r'))
-      if (!refresh && (!(i.control || i.meta || (i.alt && /^Arrow(Left|Right)$/.test(i.key))) || !/^([wptjnfb1-9+=\-0\\]|Tab|Arrow(Left|Right))$/i.test(i.key) || (i.key === 'f' && !i.shift))) return
+      const key = { key: i.key, ctrlKey: i.control, metaKey: i.meta, shiftKey: i.shift, altKey: i.alt }
+      if (!webShortcut(key, on?.backend.pref('look')?.bindings)) return
       e.preventDefault()
-      send('key', { key: i.key, ctrlKey: i.control, metaKey: i.meta, shiftKey: i.shift, altKey: i.alt })
+      send('key', key)
     })
     wc.setWindowOpenHandler(({ url }) => { follow(url); return { action: 'deny' } })
     // Lo que tiene vista propia se abre en ella, salvo si ya se está a propósito en la versión web de algo que la tiene.
@@ -284,6 +286,11 @@ function controlWindow(action: unknown) {
   return windowState()
 }
 const SHELL: Record<string, (arg: any) => unknown> = {
+  recover: (who) => requestReset(need().backend.net, String(who)),
+  download: ({ path, name }) => {
+    if (!need().backend.user) throw new Error('Vuelve a iniciar sesión.')
+    return saveDownload(win!, PARTITION, String(path), String(name))
+  },
   external: (u) => { if (/^(https?:\/\/|mailto:)/.test(u)) return shell.openExternal(u) },
   zoom: (v) => zoom(typeof v === 'number' ? v : undefined),
   theme: (t) => { if (['system', 'light', 'dark'].includes(t)) { nativeTheme.themeSource = t; return need().backend.setPref('theme', t) } },

@@ -1,3 +1,5 @@
+import { binding, type Bindings, type Command } from '../../core/shortcuts'
+import { mod } from './util'
 import { reactive } from 'vue'
 import { api, on, shell } from './api'
 
@@ -29,6 +31,7 @@ export const SCENE_LOOK = {
 }
 /** Todo lo que cambia cómo se ve la aplicación, en un solo sitio. Es del equipo, no de la cuenta: cada pantalla pide lo suyo. */
 export const LOOK = {
+  bindings: {} as Bindings,
   /** Tamaño de toda la interfaz. 0 = según la pantalla. */
   zoom: 0,
   /** Texto de lectura, en píxeles. */
@@ -46,6 +49,7 @@ export const look = reactive({ ...LOOK, scene: { ...SCENE_LOOK } }) as Look
 /** Aumento que se está aplicando de verdad, también en automático. */
 export const zoom = reactive({ now: 1 })
 
+export const hint = (id: Command) => binding(id, look.bindings).replace('Mod+', mod + ' ').replace('Shift+', '⇧ ')
 const FACE = { s: 44, m: 72, l: 104 }
 function paint() {
   const s = document.documentElement.style
@@ -63,7 +67,9 @@ export function setLook(p: Partial<Omit<Look, 'scene'>> & { scene?: Partial<Look
   paint()
   if (p.zoom !== undefined) shell('zoom', p.zoom)
   clearTimeout(timer)
-  timer = setTimeout(() => api.setPref('look', look).catch(() => {}), 250)
+  const persist = () => api.setPref('look', look).catch(() => {})
+  if (p.bindings) persist()
+  else timer = setTimeout(persist, 250)
 }
 export async function loadLook() {
   const [saved, size] = await Promise.all([api.pref('look'), api.pref('size')])

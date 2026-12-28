@@ -3,12 +3,12 @@ import { onMounted, ref } from 'vue'
 import { api, shell } from '../lib/api'
 import { attempt, saveLayout, state } from '../lib/store'
 import { look, LOOK, setLook, stepZoom, zoom } from '../lib/look'
-import { mod } from '../lib/util'
+import ShortcutSettings from './ShortcutSettings.vue'
 import Icon from './Icon.vue'
 
 const scene = look.scene
 const theme = ref('system')
-const sections = ['Interfaz', 'Mensajes', 'Minimapa y saltos'] as const
+const sections = ['Interfaz', 'Mensajes', 'Minimapa y saltos', 'Atajos'] as const
 const section = ref<typeof sections[number]>('Interfaz')
 onMounted(async () => { theme.value = await api.pref('theme') || 'system' })
 function setTheme(value: string) {
@@ -45,7 +45,7 @@ const options = [
   ['mapColors', 'Distinguir autores por color', ''],
   ['navigation', 'Barra de navegación y punto de lectura', 'Permite volver tras un salto y guardar dónde te quedaste.'],
   ['hold', 'Mantener mi posición al llegar mensajes', 'Si estás leyendo hacia atrás, verás un aviso para saltar a los nuevos.'],
-  ['shortcuts', 'Atajo para ir a un mensaje o página', `${mod} G mientras lees, fuera del editor.`],
+  ['shortcuts', 'Atajo para ir a un mensaje o página', 'Funciona fuera del editor. Configúralo en Atajos.'],
   ['autoLoad', 'Cargar páginas al desplazarme', 'Si lo desactivas, podrás pedir las páginas con los botones del hilo.'],
   ['dates', 'Separar los mensajes por día', ''],
   ['postNumber', 'Número del mensaje en la escena', ''],
@@ -64,7 +64,8 @@ const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.st
     <div class="seg sections" role="group" aria-label="Opciones de aspecto y navegación">
       <button v-for="name in sections" :key="name" type="button" :aria-pressed="section === name" :class="{ on: section === name }" @click="section = name">{{ name }}</button>
     </div>
-    <div class="sample" aria-label="Vista previa de una escena">
+    <ShortcutSettings v-if="section === 'Atajos'" />
+    <div v-else class="sample" aria-label="Vista previa de una escena">
       <div v-if="scene.minimap !== 'off'" class="rail-sample" :class="{ small: scene.minimap === 'compact', colors: scene.mapColors }">
         <i v-for="i in 10" :key="i" />
       </div>
@@ -78,7 +79,7 @@ const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.st
         <div v-if="scene.navigation" class="sample-nav">Mensaje 32 / 96<span /><Icon n="mark" /><Icon n="down" /></div>
       </div>
     </div>
-    <div class="preferences">
+    <div v-if="section !== 'Atajos'" class="preferences">
       <template v-if="section === 'Interfaz'">
         <label class="option"><span>Tema</span><select :value="theme" class="field" @change="setTheme(($event.target as HTMLSelectElement).value)">
           <option value="system">Como el sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option>

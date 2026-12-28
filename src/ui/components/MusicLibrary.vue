@@ -31,7 +31,7 @@ watch([() => p.active, () => p.game, player, lib.error, lib.data], (_, __, clean
   const off = subscribe('chronology:' + p.game, queue)
   cleanup(() => { stale = true; off(); queue.cancel() })
   refresh()
-})
+}, { immediate: true })
 async function publicTrack(id: number, add = false) {
   const result = await attempt(api.fresh(`/musica/api/pista/${id}`))
   if (!result?.pista) return

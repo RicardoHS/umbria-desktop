@@ -8,7 +8,7 @@ import Message from '../components/Message.vue'
 import Outbox from '../components/Outbox.vue'
 import Prose from '../components/Prose.vue'
 import SceneReader from '../components/SceneReader.vue'
-import { look } from '../lib/look'
+import { hint, look } from '../lib/look'
 import { useSceneJumps } from '../lib/scene-jumps'
 import WidthGrip from '../components/WidthGrip.vue'
 import { api, on } from '../lib/api'
@@ -16,7 +16,7 @@ import { clean } from '../lib/sanitize'
 import { messageMenu, sceneMenu } from '../lib/menus'
 import { drop } from '../lib/menu'
 import { attempt, saveLayout, state, toast, type Tab } from '../lib/store'
-import { debounce, mod } from '../lib/util'
+import { debounce } from '../lib/util'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
 /** Páginas cargadas, en orden. El desplazamiento las va añadiendo por arriba y por abajo. */
@@ -231,7 +231,7 @@ const options = (m: Msg) => messageMenu(m, {
         <button class="btn main" :disabled="!dest" @click="transfer('mover')">Mover</button><button class="btn" :disabled="!dest" @click="transfer('copiar')">Copiar</button><button class="btn quiet" @click="sel = []">Cancelar</button>
       </div></div>
       <Composer v-else-if="editing !== null" :key="editing" ref="composer" :game="gameId" :scene="tab.scene!" :msg="editing" :title="tab.title" :closed="closed" :can-write="!!info?.canWrite" @close="editing = null" @sent="sent" />
-      <div v-else-if="info?.canWrite" class="composer"><div class="in"><button class="field soft" style="text-align: left; cursor: text; display: flex" @click="editing = 0"><span class="grow">{{ closed ? 'Escena cerrada · Tienes permiso para escribir' : 'Escribe tu mensaje…' }}</span><kbd>{{ mod }} N</kbd></button></div></div>
+      <div v-else-if="info?.canWrite" class="composer"><div class="in"><button class="field soft" style="text-align: left; cursor: text; display: flex" @click="editing = 0"><span class="grow">{{ closed ? 'Escena cerrada · Tienes permiso para escribir' : 'Escribe tu mensaje…' }}</span><kbd>{{ hint('compose') }}</kbd></button></div></div>
       <div v-else-if="closed" class="composer"><div class="in row scene-closed" role="status"><Icon n="lock" />Escena cerrada · Solo lectura</div></div>
     </div>
     <Aside v-if="panel && gameId" v-model:sheet="sheet" @roll="roll" :game="gameId" :scene="tab.scene" :title="tab.title" :active="active" />

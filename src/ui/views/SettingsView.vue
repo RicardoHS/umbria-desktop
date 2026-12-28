@@ -7,7 +7,6 @@ import TurnSettings from '../components/TurnSettings.vue'
 import { api, shell } from '../lib/api'
 import { DEFAULT_AI } from '../lib/ai'
 import { attempt, mute, open, state, toast } from '../lib/store'
-import { mod } from '../lib/util'
 
 const props = defineProps<{ tab: { q?: string }; active: boolean }>()
 const updatesSection = ref<HTMLElement>()
@@ -45,7 +44,6 @@ async function setPass(value: string | null) {
   pass.busy = false; pass.old = ''
   if (ok) { Object.assign(pass, { open: false, a: '', b: '' }); vault.value = await shell('vault'); toast(value === null ? 'Contraseña quitada.' : 'Contraseña guardada.') }
 }
-const KEYS: [string, string][] = [[`F5 · ${mod} R`, 'Refrescar la aplicación'], [`${mod} P`, 'Ir a una escena o partida, o hacer algo'], [`${mod} ⇧ F`, 'Buscar en todos los textos'], [`${mod} N`, 'Escribir en la escena'], [`${mod} ↵`, 'Enviar'], [`${mod} W`, 'Cerrar pestaña'], [`${mod} ⇧ T`, 'Reabrir pestaña'], ['Ctrl Tab', 'Pestaña siguiente'], [`${mod} 1…9`, 'Ir a esa pestaña'], ['Alt ←  Alt →', 'Pestaña vista antes o después'], [`${mod} B`, 'Mostrar u ocultar escenas'], [`${mod} J`, 'Mostrar u ocultar fichas'], [`${mod} \\`, 'Partir la vista en dos'], [`${mod} +  ${mod} −`, 'Agrandar o reducir todo'], [`${mod} 0`, 'Volver al tamaño automático']]
 </script>
 <template>
   <div class="scroll"><div class="page" style="max-width: 720px"><h1>Ajustes</h1>
@@ -89,7 +87,6 @@ const KEYS: [string, string][] = [[`F5 · ${mod} R`, 'Refrescar la aplicación']
     <h2>Datos en este equipo</h2><p>{{ stats?.messages ?? 0 }} mensajes, {{ stats?.scenes ?? 0 }} escenas y {{ stats?.drafts ?? 0 }} borradores.</p><p v-if="stats?.net" class="hint">En la última hora se han hecho {{ stats.net.hour }} peticiones a Umbría.<template v-if="stats.net.paused"> La actualización automática está en pausa porque la web va lenta o no responde.</template></p>
     <div class="row" style="margin-top: 8px"><button v-if="!wipe" class="btn" @click="wipe = true">Vaciar la copia local</button><template v-else><span>Los borradores se conservan. ¿Vaciar?</span><button class="btn danger" @click="attempt(api.clearCache()); wipe = false; stats.messages = stats.scenes = 0">Vaciar</button><button class="btn quiet" @click="wipe = false">Cancelar</button></template></div>
 
-    <h2>Teclado</h2><div class="list"><div v-for="[k, t] in KEYS" :key="k"><span class="grow">{{ t }}</span><kbd>{{ k }}</kbd></div></div>
     <h2>Cuenta</h2><div class="row"><span class="grow">{{ state.user?.name }}</span><button class="btn" @click="open({ kind: 'account', title: 'Mi cuenta' })">Área privada</button><button class="btn danger" @click="attempt(api.logout())">Cerrar sesión</button></div>
   </div></div>
 </template>
