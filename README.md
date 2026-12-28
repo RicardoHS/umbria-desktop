@@ -14,6 +14,19 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 - Exportar una partida a EPUB o PDF.
 - Notas y borradores cifrados, también entre tus equipos.
 
+## Descargar
+
+**[Última versión para Windows, macOS y Linux](https://github.com/RicardoHS/umbria-desktop-releases/releases/latest)**
+
+| Sistema | Archivo |
+|---|---|
+| Windows | `.exe` |
+| Mac con Apple Silicon (M1 o posterior) | `.dmg` arm64 |
+| Mac con Intel | `.dmg` x64 |
+| Linux | `.AppImage` o `.deb` |
+
+Windows y macOS avisan al abrirla por primera vez, porque no va firmada con un certificado de pago.
+
 ## Compilarlo
 
     npm ci --ignore-scripts

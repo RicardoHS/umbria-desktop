@@ -9,13 +9,14 @@ import { load } from 'js-yaml'
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 const { owner, repo } = pkg.build.publish
 const target = owner + '/' + repo
-const source = new URL(pkg.repository.url).pathname.slice(1).replace(/\.git$/, '')
+/** Canal que consultan las copias 0.2.1. Se copia ahí una versión para que den el salto al repositorio de código. */
+const OLD = 'RicardoHS/umbria-desktop-releases'
 const tag = 'v' + pkg.version
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 const mode = process.argv[2]
-const local = /^\d+$/.test(mode)
-assert(local || ['--check', '--draft', '--validate'].includes(mode), 'Indica el número de ejecución de GitHub Actions.')
-const dir = local ? mkdtempSync(join(tmpdir(), 'umbria-release-')) : 'release'
+assert(['--check', '--draft', '--mirror'].includes(mode), 'Usa --check, --draft o --mirror.')
+const mirror = mode === '--mirror'
+const dir = mirror ? mkdtempSync(join(tmpdir(), 'umbria-release-')) : 'release'
 const manifests = { win32: 'latest.yml', darwin: 'latest-mac.yml', linux: 'latest-linux.yml' }
 const read = file => load(readFileSync(join(dir, file), 'utf8'))
 const required = { win32: ['.exe'], darwin: ['-x64.zip', '-arm64.zip', '-x64.dmg', '-arm64.dmg'], linux: ['.AppImage', '.deb'] }
@@ -36,14 +37,9 @@ async function verify(platform) {
   return assets
 }
 try {
-  if (local) {
-    const run = JSON.parse(gh('api', 'repos/' + source + '/actions/runs/' + mode))
-    assert.equal(run.conclusion, 'success')
-    assert.equal(run.path, '.github/workflows/build.yml')
-    assert.equal(run.head_sha, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim())
-    for (const os of ['ubuntu', 'windows', 'macos']) {
-      gh('run', 'download', mode, '-R', source, '--name', 'umbria-' + os + '-latest', '--dir', dir)
-    }
+  if (mirror) {
+    assert.equal(JSON.parse(gh('release', 'view', tag, '-R', target, '--json', 'isDraft')).isDraft, false, 'Publica antes la versión en ' + target)
+    gh('release', 'download', tag, '-R', target, '--dir', dir)
   }
   if (mode === '--check') {
     const channels = globSync('**/app-update.yml', { cwd: dir })
@@ -57,12 +53,12 @@ try {
     await verify(process.platform)
   } else {
     const files = (await Promise.all(Object.keys(manifests).map(verify))).flat()
-    if (mode !== '--validate') {
-      assert.equal(target, 'RicardoHS/umbria-desktop-releases')
-      const notes = 'En Windows utiliza el instalador .exe. En Linux elige AppImage o .deb. En macOS usa el .dmg arm64 para Apple Silicon o x64 para Intel. Los archivos .yml, .zip y .blockmap se usan en las actualizaciones.'
-      console.log(gh('release', 'create', tag, '-R', target, '--draft', '--title', 'Umbría Desktop ' + pkg.version, '--notes', notes, ...files.map(f => join(dir, f))))
-    }
+    const paths = files.map(f => join(dir, f)), title = 'Umbría Desktop ' + pkg.version
+    const notes = mirror
+      ? 'Las versiones nuevas se publican en https://github.com/' + target + '/releases. Esta copia permite que la 0.2.1 se actualice sola.'
+      : 'En Windows utiliza el instalador .exe. En Linux elige AppImage o .deb. En macOS usa el .dmg arm64 para Apple Silicon o x64 para Intel. Los archivos .yml, .zip y .blockmap se usan en las actualizaciones.'
+    console.log(gh('release', 'create', tag, '-R', mirror ? OLD : target, ...(mirror ? [] : ['--verify-tag']), '--draft', '--title', title, '--notes', notes, ...paths))
   }
 } finally {
-  if (local) rmSync(dir, { recursive: true, force: true })
+  if (mirror) rmSync(dir, { recursive: true, force: true })
 }

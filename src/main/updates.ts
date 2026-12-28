@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 export interface UpdateState { state: 'off' | 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'; version?: string; percent?: number; message?: string; at?: number; current: string; manualInstall?: boolean }
-const RELEASES = 'https://github.com/RicardoHS/umbria-desktop-releases/releases/latest'
+const RELEASES = 'https://github.com/RicardoHS/umbria-desktop/releases/latest'
 export type UpdateMode = 'auto' | 'ask' | 'manual'
 
 // Solo los paquetes verificados con Developer ID pueden instalar la actualización de Mac.

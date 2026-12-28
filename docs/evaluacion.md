@@ -69,16 +69,18 @@ La web no tiene notificaciones push, así que los avisos necesitan la aplicació
 
 ## Actualizaciones
 
-La aplicación empaquetada consulta [el canal de instaladores](https://github.com/RicardoHS/umbria-desktop-releases/releases) a los 30 segundos y cada seis horas. En Ajustes se puede elegir descarga automática, aviso previo o comprobación manual. Tras descargar, la instalación se realiza al salir por completo o al pulsar el botón de reinicio. Si cerrar solo oculta la ventana, se puede salir desde la bandeja.
+La aplicación empaquetada consulta [las versiones publicadas en este repositorio](https://github.com/RicardoHS/umbria-desktop/releases) a los 30 segundos y cada seis horas. En Ajustes se puede elegir descarga automática, aviso previo o comprobación manual. Tras descargar, la instalación se realiza al salir por completo o al pulsar el botón de reinicio. Si cerrar solo oculta la ventana, se puede salir desde la bandeja.
 
-Las instalaciones 0.2.0 apuntan al repositorio privado y necesitan instalar una vez la versión 0.2.1 o posterior del nuevo canal. La versión de desarrollo no comprueba actualizaciones.
+La 0.2.1 consulta todavía [umbria-desktop-releases](https://github.com/RicardoHS/umbria-desktop-releases/releases), donde se publicó. La versión siguiente se publica también allí para que se actualice sola; después ese repositorio deja de usarse. La versión de desarrollo no comprueba actualizaciones.
 
 ### Preparar una versión
 
-1. Cambiar la versión de `package.json`, guardar los cambios en el repositorio privado y subir una etiqueta `vX.Y.Z` que coincida. El disparo manual de Actions permite probar la compilación sin crear un borrador.
-2. El flujo valida tipos, pruebas y paquetes de Windows, Linux y macOS. El paso final verifica que los tres manifiestos `latest*.yml` contienen los nombres, versiones, tamaños y sumas SHA-512 de los instaladores correspondientes.
-3. Con el secreto de Actions `RELEASES_TOKEN` restringido a escritura de contenidos en el repositorio de instaladores, el flujo crea un borrador. Sin ese secreto, se puede preparar desde el mismo commit con GitHub CLI autenticado y `npm run release:draft -- ID_DE_EJECUCION`. Los artefactos de Actions se conservan siete días. El token nunca forma parte de la aplicación.
-4. Revisar los archivos y publicar el borrador como versión estable más reciente en el repositorio de instaladores. Los borradores permanecen fuera del canal. El repositorio de código sigue siendo privado.
+Las versiones se agrupan: no se sube una etiqueta por cada cambio, porque cada una compila para los tres sistemas.
+
+1. Cambiar la versión de `package.json` y probarla con una compilación local (`npm run dist`).
+2. Con el visto bueno, subir una etiqueta `vX.Y.Z` que coincida. El flujo valida tipos, pruebas y paquetes, y comprueba nombres, tamaños y sumas SHA-512 frente a los manifiestos `latest*.yml`.
+3. El flujo deja un **borrador** en este repositorio con su propio permiso, sin secretos. Nadie se actualiza hasta que se revisa y se publica.
+4. Solo en la primera versión posterior a la 0.2.1: con ella publicada, `npm run release:mirror` prepara el borrador en `umbria-desktop-releases`. Hay que publicarlo también, y cambiar el enlace de descarga del README.
 
 ### Plataformas
 

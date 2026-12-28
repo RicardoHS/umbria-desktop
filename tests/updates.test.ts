@@ -132,5 +132,5 @@ it('en Mac avisa pero no descarga: abre la página de la versión', async () => 
   service.download()
   expect(u.downloadUpdate).not.toHaveBeenCalled()
   expect(u.autoInstallOnAppQuit).toBe(false)
-  expect(web.open).toHaveBeenCalledWith('https://github.com/RicardoHS/umbria-desktop-releases/releases/latest')
+  expect(web.open).toHaveBeenCalledWith('https://github.com/RicardoHS/umbria-desktop/releases/latest')
 })
