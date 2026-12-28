@@ -14,7 +14,7 @@ import PollForm from './PollForm.vue'
 import SendLater from './SendLater.vue'
 
 const p = defineProps<{ game: number; scene: number; msg: number; title: string; closed?: boolean; canWrite?: boolean }>()
-const blocked = computed(() => !canPost(!!p.closed, !!p.canWrite, !!p.msg))
+const blocked = computed(() => !canPost(!!p.closed, p.canWrite, !!p.msg))
 const emit = defineEmits<{ close: []; sent: [number] }>()
 const key = `s${p.scene}:m${p.msg}`
 const html = ref(''), notes = ref(''), showNotes = ref(false), from = ref(0), to = ref<number[]>([]), info = ref<any>(null), error = ref('')
@@ -133,7 +133,7 @@ defineExpose({ insert, prepare })
 <template>
   <section class="composer" :aria-label="msg ? 'Editar mensaje' : 'Nuevo mensaje'">
     <div class="in">
-      <p v-if="closed" class="row closed" role="status"><Icon n="lock" /><strong>Escena cerrada</strong>
+      <p v-if="closed || blocked" class="row closed" role="status"><Icon :n="closed ? 'lock' : 'eye'" /><strong>{{ closed ? 'Escena cerrada' : 'Solo lectura' }}</strong>
         <span>{{ blocked ? 'El borrador se conserva en este equipo. No puedes enviar mensajes nuevos.' : msg ? 'Estás editando un mensaje anterior.' : 'Tienes permiso para escribir.' }}</span>
       </p>
       <div class="row" style="flex-wrap: wrap; margin-bottom: 4px">

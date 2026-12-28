@@ -3,7 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { formResult, parseEmail } from '../lib/account'
 import { act, api } from '../lib/api'
 import RecoverPassword from './RecoverPassword.vue'
-import { openWeb, state, toast } from '../lib/store'
+import AccountRemoval from './AccountRemoval.vue'
+import { state, toast } from '../lib/store'
 
 const mail = ref(''), pass = reactive({ now: '', next: '', again: '', busy: false, bad: '' }), change = reactive({ to: '', now: '', busy: false, bad: '', done: '' }), leave = ref(false), forgot = ref(false)
 onMounted(async () => { try { mail.value = parseEmail(await api.html('/usuarios/correo', 3_600_000)) } catch { /* solo es informativo */ } })
@@ -45,7 +46,9 @@ async function email() {
     <p v-if="change.bad" class="note" role="alert">{{ change.bad }}</p><p v-if="change.done" class="note" role="status">{{ change.done }}</p>
     <div><button class="btn main" :disabled="change.busy || !change.to.trim() || !change.now">{{ change.busy ? 'Enviando…' : 'Enviar el enlace' }}</button></div>
   </form>
-  <h2>Borrar la cuenta</h2><p class="soft">La baja se hace en la página de la web, que explica qué ocurre con tus partidas y mensajes.</p>
-  <div class="row" style="margin-top: 10px"><button v-if="!leave" class="btn danger" @click="leave = true">Borrar mi cuenta…</button><template v-else><span>Se abrirá la página de baja.</span><button class="btn danger" @click="leave = false; openWeb('/usuarios/baja', 'Borrar mi cuenta')">Continuar</button><button class="btn quiet" @click="leave = false">Cancelar</button></template></div>
+  <h2>Borrar la cuenta</h2>
+  <p class="soft">Consulta las consecuencias y confirma la baja en el formulario de Umbría.</p>
+  <button class="btn danger" style="margin-top: 10px" @click="leave = true">Borrar mi cuenta…</button>
+  <AccountRemoval v-if="leave" @close="leave = false" />
 </template>
 <style scoped>h2 { font-size: 15px; margin-top: 28px } form { display: grid; gap: 12px; margin-top: 10px; max-width: 420px } .note { margin-top: 0 }</style>

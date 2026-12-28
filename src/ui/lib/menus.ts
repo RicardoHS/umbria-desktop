@@ -26,6 +26,10 @@ export function gameMenu(g: { id: number; title: string }, here = false): Items 
     '-',
     { t: 'Buscar en la partida', i: 'search', run: go('search', `Buscar · ${g.title}`) }, { t: 'Exportar a EPUB o PDF', i: 'down', run: go('export', `Exportar · ${g.title}`) },
     '-',
+    gm && { t: 'Actualizar lista y estado de las escenas', i: 'clock', run: () => attempt(api.scenes(g.id, true).then(list => {
+      const confirmed = list.filter(s => s.finished !== undefined)
+      toast(confirmed.length + ' de ' + list.length + ' escenas con estado conocido. Cerradas · ' + confirmed.filter(s => s.finished).length)
+    })) },
     gm && { t: 'Panel de dirección', i: 'chart', run: go('game', g.title, { q: 'lead' }) }, gm && { t: 'Nueva escena', i: 'plus', run: () => { state.sceneForm = { game: g.id, id: 0 } } }, gm && { t: 'Configurar la partida', i: 'gear', run: go('config', 'Configurar partida') },
     mine && { t: 'Silenciar los avisos', i: 'mute', on: muted('games', g.id), run: () => mute('games', g.id) },
     '-', ...linkItems(t),

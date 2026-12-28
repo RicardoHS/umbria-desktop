@@ -141,7 +141,7 @@ export class Db {
     const closureChanged = closed !== finished(before)
     const permissionsChanged = meta.permissions?.nuevo_mensaje !== before.permissions?.nuevo_mensaje
     const old = this.sql.all('select id, json from messages where scene=? and page=? order by idx', scene, page)
-    const known = this.cachedPages(scene).has(page)
+    const known = !!this.sql.get('select 1 from pages where scene=? and page=?', scene, page)
     const same = old.length === msgs.length && old.every((o, i) => o.id === msgs[i].id && o.json === JSON.stringify(msgs[i]))
     if (!same || meta.pages < previous?.pages) this.vocabulary = undefined
     const onlyAppended = !known || old.every((o, i) => o.id === msgs[i]?.id)

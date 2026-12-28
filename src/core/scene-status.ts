@@ -11,6 +11,6 @@ export function finished(info: any): boolean | undefined {
 }
 
 /** Un cierre no revoca por sí mismo el permiso explícito para editar un mensaje. */
-export function canPost(closed: boolean, write: boolean, editing: boolean) {
-  return !closed || write || editing
+export function canPost(closed: boolean, write: boolean | undefined, editing: boolean) {
+  return editing || (write ?? !closed)
 }

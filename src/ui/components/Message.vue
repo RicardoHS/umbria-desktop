@@ -11,7 +11,7 @@ import Poll from './Poll.vue'
 import Post from './Post.vue'
 import Prose from './Prose.vue'
 
-const p = defineProps<{ m: Msg; scene: number; title: string; position: number; positions?: { partial: boolean; numbers: Record<number, number> }; game: number; manage: boolean; selected: boolean; selecting: boolean; hit: boolean; options: () => Items }>()
+const p = defineProps<{ m: Msg; canQuote: boolean; scene: number; title: string; position: number; positions?: { partial: boolean; numbers: Record<number, number> }; game: number; manage: boolean; selected: boolean; selecting: boolean; hit: boolean; options: () => Items }>()
 const emit = defineEmits<{ edit: []; remove: []; quote: []; select: [MouseEvent]; sheet: [number] }>()
 const starred = computed(() => shelf.stars.some(x => x.message === p.m.id))
 const starLabel = computed(() => starred.value ? 'Quitar marcador personal' : 'Guardar marcador personal')
@@ -37,7 +37,7 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
       </span>
     </template>
     <template #acts>
-      <button class="ico" title="Citar en mi mensaje" aria-label="Citar en mi mensaje" @click="emit('quote')"><Icon n="quote" /></button>
+      <button v-if="canQuote" class="ico" title="Citar en mi mensaje" aria-label="Citar en mi mensaje" @click="emit('quote')"><Icon n="quote" /></button>
       <button v-if="m.permisos.editar" class="ico" title="Editar" aria-label="Editar" @click="emit('edit')"><Icon n="edit" /></button>
       <button class="ico" title="Más opciones" aria-label="Más opciones" @click="popup($event, options(), true)"><Icon n="more" /></button>
     </template>

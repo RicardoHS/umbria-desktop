@@ -222,7 +222,7 @@ const options = (m: Msg) => messageMenu(m, {
           <template v-for="m in msgs" :key="m.id">
             <div v-if="dates.has(m.id)" class="day">{{ dates.get(m.id) }}</div>
             <div v-if="m.id === firstNew" class="newline">Nuevos</div>
-            <Message :m="m" :scene="tab.scene!" :title="tab.title" :position="(map.byId.get(m.id)?.ordinal ?? 0) + 1" :positions="positions" :game="gameId" :manage="!!info?.canManage" :selected="sel.includes(m.id)" :selecting="sel.length > 0" :hit="hit === m.id" :options="() => options(m)" @edit="edit(m.id)" @remove="remove(m)" @quote="quote(m)" @select="select(m, $event)" @sheet="(id) => { sheet = id; toPanel(true) }" />
+            <Message :can-quote="!!info?.canWrite || !!editing" :m="m" :scene="tab.scene!" :title="tab.title" :position="(map.byId.get(m.id)?.ordinal ?? 0) + 1" :positions="positions" :game="gameId" :manage="!!info?.canManage" :selected="sel.includes(m.id)" :selecting="sel.length > 0" :hit="hit === m.id" :options="() => options(m)" @edit="edit(m.id)" @remove="remove(m)" @quote="quote(m)" @select="select(m, $event)" @sheet="(id) => { sheet = id; toPanel(true) }" />
           </template>
           <button v-if="last && last.page < last.pages" class="btn quiet page-more" :disabled="loading || jumping" @click="more(1)">Mensajes siguientes</button>
           <p v-if="info && !msgs.length" class="empty">Todavía no hay mensajes.<template v-if="info.canWrite"> Escribe tú el primero.</template></p>
@@ -234,9 +234,10 @@ const options = (m: Msg) => messageMenu(m, {
         <strong>{{ sel.length }} seleccionados</strong><select v-model="dest" class="field grow" aria-label="Escena de destino"><option :value="0" disabled>Escena de destino</option><option v-for="s in scenes.filter((x) => x.id !== tab.scene)" :key="s.id" :value="s.id">{{ s.title }}</option></select>
         <button class="btn main" :disabled="!dest" @click="transfer('mover')">Mover</button><button class="btn" :disabled="!dest" @click="transfer('copiar')">Copiar</button><button class="btn quiet" @click="sel = []">Cancelar</button>
       </div></div>
-      <Composer v-else-if="editing !== null" :key="editing" ref="composer" :game="gameId" :scene="tab.scene!" :msg="editing" :title="tab.title" :closed="closed" :can-write="!!info?.canWrite" @close="editing = null" @sent="sent" />
+      <Composer v-else-if="editing !== null" :key="editing" ref="composer" :game="gameId" :scene="tab.scene!" :msg="editing" :title="tab.title" :closed="closed" :can-write="info?.canWrite" @close="editing = null" @sent="sent" />
       <div v-else-if="info?.canWrite" class="composer"><div class="in"><button class="field soft" style="text-align: left; cursor: text; display: flex" @click="editing = 0"><span class="grow">{{ closed ? 'Escena cerrada · Tienes permiso para escribir' : 'Escribe tu mensaje…' }}</span><kbd>{{ hint('compose') }}</kbd></button></div></div>
       <div v-else-if="closed" class="composer"><div class="in row scene-closed" role="status"><Icon n="lock" />Escena cerrada · Solo lectura</div></div>
+      <div v-else-if="info" class="composer"><div class="in row scene-closed" role="status"><Icon n="eye" />Solo lectura · No tienes permiso para escribir en esta escena</div></div>
     </div>
     <Aside v-if="panel && gameId" v-model:sheet="sheet" @roll="roll" :game="gameId" :scene="tab.scene" :title="tab.title" :active="active" />
   </div>

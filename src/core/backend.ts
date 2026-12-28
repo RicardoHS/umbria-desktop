@@ -373,10 +373,11 @@ export class Backend {
   // ---------- mensajes ----------
   private pageData(scene: number, page: number, target = 0): PageData | null {
     const s = this.db.pageInfo(scene)
-    if (!s?.info || !this.db.cachedPages(scene).has(page)) return null
+    const ts = this.db.sql.get('select ts from pages where scene=? and page=?', scene, page)?.ts
+    if (!s?.info || ts === undefined) return null
     const i = JSON.parse(s.info)
     return {
-      scene, game: s.game, perPage: Number(i.per_page) || undefined, title: s.title, gameTitle: i.partida.title, page, pages: s.pages, total: s.total, target, cached: true, ts: this.db.cachedPages(scene).get(page)!,
+      scene, game: s.game, perPage: Number(i.per_page) || undefined, title: s.title, gameTitle: i.partida.title, page, pages: s.pages, total: s.total, target, cached: true, ts,
       canWrite: flag(i.permissions?.nuevo_mensaje) ?? false, canManage: flag(i.permissions?.gestionar_mensajes) ?? false, finished: finished(i),
       messages: this.db.pageMessages(scene, page),
     }

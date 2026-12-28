@@ -8,7 +8,7 @@ import Icon from './Icon.vue'
 
 const scene = look.scene
 const theme = ref('system')
-const sections = ['Interfaz', 'Mensajes', 'Minimapa y saltos', 'Atajos'] as const
+const sections = ['Interfaz', 'Partida', 'Mensajes', 'Minimapa y saltos', 'Atajos'] as const
 const section = ref<typeof sections[number]>('Interfaz')
 onMounted(async () => { theme.value = await api.pref('theme') || 'system' })
 function setTheme(value: string) {
@@ -27,6 +27,7 @@ function reset() {
 }
 const panels = [['sideWidth', 'Ancho de la lista de escenas', 190, 460], ['asideWidth', 'Ancho del panel derecho', 260, 480]] as const
 const faces = [['s', 'Pequeños'], ['m', 'Medianos'], ['l', 'Grandes']] as const
+const gameOptions = new Set(['approximate', 'groupScenes', 'autoIndex', 'indexProgress', 'history', 'bookmarks', 'favorites', 'savedSearches', 'autoWiki', 'portraits'])
 const readOptions = new Set(['readers', 'widthGrip', 'dates', 'postNumber', 'gameNumber'])
 
 const modes = [['detail', 'Detallado'], ['compact', 'Compacto'], ['off', 'Oculto']] as const
@@ -65,7 +66,7 @@ const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.st
       <button v-for="name in sections" :key="name" type="button" :aria-pressed="section === name" :class="{ on: section === name }" @click="section = name">{{ name }}</button>
     </div>
     <ShortcutSettings v-if="section === 'Atajos'" />
-    <div v-else class="sample" aria-label="Vista previa de una escena">
+    <div v-else-if="section !== 'Partida'" class="sample" aria-label="Vista previa de una escena">
       <div v-if="scene.minimap !== 'off'" class="rail-sample" :class="{ small: scene.minimap === 'compact', colors: scene.mapColors }">
         <i v-for="i in 10" :key="i" />
       </div>
@@ -115,7 +116,7 @@ const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.st
       <label v-if="section === 'Mensajes'" class="option"><span>Interlineado del mensaje</span>
         <span class="row"><input type="range" min="1.25" max="2.1" step="0.05" :value="scene.lineHeight" @input="setLook({ scene: { lineHeight: Number(($event.target as HTMLInputElement).value) } })" /><output>{{ scene.lineHeight.toLocaleString('es', { minimumFractionDigits: 2 }) }}</output></span>
       </label>
-      <label v-for="[key, label, note] in options" v-show="section === (['approximate', 'groupScenes', 'autoIndex', 'indexProgress', 'history', 'bookmarks', 'favorites', 'savedSearches', 'autoWiki', 'portraits'].includes(key) ? 'Interfaz' : readOptions.has(key) ? 'Mensajes' : 'Minimapa y saltos')" :key="key" class="option" :class="{ inactive: disabled(key) }">
+      <label v-for="[key, label, note] in options" v-show="section === (gameOptions.has(key) ? 'Partida' : readOptions.has(key) ? 'Mensajes' : 'Minimapa y saltos')" :key="key" class="option" :class="{ inactive: disabled(key) }">
         <span>{{ label }}<small v-if="note">{{ note }}</small></span>
         <input type="checkbox" :aria-label="label" :disabled="disabled(key)" :checked="scene[key]" @change="setLook({ scene: { [key]: !scene[key] } })" />
       </label>
@@ -126,7 +127,7 @@ const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.st
 .scene-settings { container-type: inline-size; margin-top: 20px }
 .topline, .option { display: flex; justify-content: space-between; align-items: center; gap: 12px }
 .topline { margin-bottom: 8px } h2 { font-size: 16px }
-.sections { margin-bottom: 14px } .sections button { min-height: 32px }
+.sections { margin-bottom: 14px; flex-wrap: wrap } .sections button { min-height: 32px }
 .option .row { flex: none } .option output { text-align: right; white-space: nowrap }
 .option { padding: 11px 2px; border-bottom: 1px solid var(--line); font-weight: 500 }
 .option small { font-size: 12px; color: var(--soft); display: block; font-weight: 400; margin-top: 2px }
