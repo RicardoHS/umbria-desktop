@@ -10,10 +10,10 @@ export function errorText(data: any, fallback: string) {
 
 export function musicError(path: string, data: any, status: number) {
   if (!path.startsWith('/musica/api/')) return ''
-  const library = path.endsWith('/biblioteca')
+  const library = path.endsWith('/biblioteca'), board = path.startsWith('/musica/api/tablero/')
   if (status < 400 && data && typeof data === 'object' && !data.error && data.success !== false &&
-      (library ? Array.isArray(data.playlists) : !!data.pista)) return ''
-  const fallback = status === 403 ? (library ? 'Tu cuenta no tiene acceso a la biblioteca de esta partida.' : 'No tienes permiso para escuchar esta pista.')
+      (library ? Array.isArray(data.playlists) : board ? !!data.estado : !!data.pista)) return ''
+  const fallback = board ? (status === 403 ? 'Solo la dirección puede manejar la música del tablero.' : 'No se ha podido leer la música del tablero.') : status === 403 ? (library ? 'Tu cuenta no tiene acceso a la biblioteca de esta partida.' : 'No tienes permiso para escuchar esta pista.')
     : library ? 'No se ha podido abrir la biblioteca de música.' : 'Esta pista no está disponible.'
   return errorText(data, fallback)
 }

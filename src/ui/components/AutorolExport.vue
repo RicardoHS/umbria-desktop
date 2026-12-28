@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { api } from '../lib/api'
+import { api, shell } from '../lib/api'
 import { download, read, type Open } from '../lib/autorol'
-import { openWeb, toast } from '../lib/store'
+import { toast } from '../lib/store'
 
 const p = defineProps<{ st: Open }>()
 const f = reactive({ kind: 'json', numerar: 'N', from: 1, split: false, sinopsis: false, observaciones: false, page: 'A4', margins: 1, columns: 1, loose: true }), caps = ref<any[] | null>(null), pick = ref<number[]>([]), num = ref<number[]>([]), busy = ref(false), error = ref('')
@@ -17,10 +17,12 @@ const url = computed(() => {
   return `${base}?${new URLSearchParams({ escenariosExportar: JSON.stringify(pick.value), escenariosNumerar: JSON.stringify(f.numerar === 'X' ? [] : num.value), numeroInicial: String(f.from || 1), numerar: f.numerar, separarEscenarios: String(f.split), sinopsis: String(f.sinopsis), observaciones: String(f.observaciones), pageSize: f.page, margins: String(f.margins), columns: String(f.columns) })}`
 })
 async function go() {
-  // PDF y EPUB son binarios: los sirve la propia web, en una pestaña con la misma sesión.
-  if (f.kind === 'pdf' || f.kind === 'epub') return openWeb(url.value, 'Exportar historia')
   busy.value = true
-  try { const body = await api.html(url.value, 0), name = (p.st.story.value?.titulo ?? 'historia').replace(/[\\/:*?"<>|]/g, '').trim() || 'historia'; download(`${name}.${f.kind}`, body, { json: 'application/json', html: 'text/html', txt: 'text/plain' }[f.kind]!) } catch (e: any) { toast(e.message, true) } finally { busy.value = false }
+  try {
+    const name = `${(p.st.story.value?.titulo ?? 'historia').replace(/[\\/:*?"<>|]/g, '').trim() || 'historia'}.${f.kind}`
+    // PDF y EPUB son binarios: los descarga y guarda el proceso principal.
+    if (f.kind === 'pdf' || f.kind === 'epub') { if (await shell('download', { path: url.value, name })) toast('Archivo guardado.') } else download(name, await api.html(url.value, 0), { json: 'application/json', html: 'text/html', txt: 'text/plain' }[f.kind]!)
+  } catch (e: any) { toast(e.message, true) } finally { busy.value = false }
 }
 </script>
 <template>

@@ -33,6 +33,25 @@ export const folders = (list: any[], depth = 0): { id: number; name: string }[] 
 /** El identificador de los anexos no es el de la partida: va escrito en su página. */
 export const rootId = (html: string) => Number(/<info-partida[^>]*?\s:id="(\d+)"/.exec(html)?.[1] ?? 0)
 
+/** Qué trae un archivo para importar: una copia de anexos o una lista de textos sueltos. */
+export function annexFile(raw: string, folder: number): { kind: 'annex' | 'texts'; json: string; count: number } {
+  let data: any
+  try { data = JSON.parse(raw) } catch { throw new Error('El archivo no contiene datos JSON válidos.') }
+  const size = (json: string) => new TextEncoder().encode(json).length
+  if (Array.isArray(data)) {
+    if (!folder) throw new Error('Este archivo solo trae textos sueltos: elige antes la carpeta donde ponerlos.')
+    if (!data.length || data.length > 100) throw new Error('El archivo debe traer entre 1 y 100 textos.')
+    data.forEach((x, i) => { if (typeof x?.titulo !== 'string' || !x.titulo.trim() || x.titulo.length > 250 || typeof x.texto !== 'string' || !x.texto.trim()) throw new Error(`Al texto número ${i + 1} le falta el título o el contenido.`) })
+    const json = JSON.stringify(data)
+    if (size(json) > 300 * 1024) throw new Error('El archivo de textos pesa más de 300 KB.')
+    return { kind: 'texts', json, count: data.length }
+  }
+  if (!data || typeof data !== 'object' || !Array.isArray(data.carpetas)) throw new Error('El archivo no es una copia de anexos de Comunidad Umbría.')
+  const json = JSON.stringify(data), many = (l: any[]): number => l.reduce((t, f) => t + (f?.items?.length ?? 0) + many(f?.carpetas ?? []), 0)
+  if (size(json) > 5 * 2 ** 20) throw new Error('El archivo pesa más de 5 MB.')
+  return { kind: 'annex', json, count: many(data.carpetas) }
+}
+
 /** Código de un vídeo de YouTube a partir de cualquiera de sus direcciones. */
 export function youtubeId(s: string): string {
   const v = s.trim()

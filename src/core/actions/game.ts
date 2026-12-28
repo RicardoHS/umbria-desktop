@@ -32,6 +32,7 @@ export const game: Area = {
     /^\/api\/fichas\/modelo\/listado(\/(ver\/\d+|reglamentos|creadores))?(\?|$)/, /^\/api\/fichas\/modelo\/(relaciones|valores-campos)\/\d+(\?ids=[\d,]+)?$/, /^\/api\/fichas\/modelo\/importar\/titulo-disponible\?/,
     /^\/api\/fichas\/lista\/(get-lista|nuevo-item|destinos)\/\d+\/\d+(\?partida=\d+)?$/, /^\/personajes\/tiradas-personaje\/\d+$/,
     /^\/personajes\/api\/acciones-partida\/\d+\/\d+$/, /^\/personajes\/biblioteca\/api\/(ficha\/\d+|editar\/\d+|destinos\?.*)$/, /^\/reglamentos\/get$/,
+    /^\/partidas\/buscar-texto\?id_partida=\d+&texto_buscar=[^&]+&tipo=(mensaje|escena|personaje|anexo|tablero|combate)&pg=\d+$/,
   ],
   actions: {
     // Partida

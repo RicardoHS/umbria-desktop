@@ -5,6 +5,7 @@ import { n } from './util'
 type Form = [string, string | number][]
 const post = (path: string, form: Form = []): Req => ({ method: 'POST', path, form })
 const one = <T extends string>(v: unknown, list: readonly T[]): T => { if (!list.includes(v as T)) throw new Error('Opción no válida'); return v as T }
+const many = (field: string, ids: unknown[], max: number): Form => { if (ids.length > max) throw new Error(`Como mucho ${max}.`); return ids.map((x) => [field, n(x)]) }
 const bit = (v: unknown) => (v ? '1' : '0')
 
 export const account: Area = {
@@ -53,6 +54,10 @@ export const account: Area = {
     }),
     /** Lo pegado no trae un nombre útil: la web pide entonces un título. */
     upload: (name: string, type: string, data: Uint8Array, title?: string) => ({ method: 'POST', path: '/ficheros/subir-imagen', form: title ? [['origen', 'portapapeles'], ['titulo', title]] : [], file: { field: 'imagen', name, type, data } }),
+
+    // Mensajes privados con archivos: se suben antes y se envían sus números.
+    pmSend: (subject: string, to: number[], html: string, files: number[]) => post('/mensajeria/api/enviar', [['asunto', String(subject)], ...many('destinatarios', to, 20), ['texto', html], ...many('adjuntos', files, 50)]),
+    pmReply: (conversation: number, to: number[], html: string, files: number[], message?: number) => post('/mensajeria/api/responder', [['conversacion', n(conversation)], ...many('destinatarios', to, 100), ['texto', html], ...(message ? [['mensaje', n(message)] as [string, number]] : []), ...many('adjuntos', files, 50)]),
 
     // Incidencias
     ticket: (id: number, fields: Record<string, string | number>) => {

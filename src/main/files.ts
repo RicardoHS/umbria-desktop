@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, net, session } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { isUmbria, ORIGIN } from './transport'
 
 /** Guardar lo que la interfaz genera. La ruta la elige siempre la persona en el diálogo del sistema. */
 async function choose(win: BrowserWindow, name: string, ext: 'epub' | 'pdf') {
@@ -56,4 +57,32 @@ export async function fetchImage(url: string) {
   if (!r.ok || !type.startsWith('image/') || Number(r.headers.get('content-length') ?? 0) > MAX) return null
   const data = new Uint8Array(await r.arrayBuffer())
   return data.length > MAX ? null : { type, data }
+}
+
+/** Lo que la interfaz puede descargar con la sesión iniciada. Ninguna de estas direcciones cambia nada en la web. */
+const FILES = [/^\/autorol\/api\/exportar\/(pdf|epub)\/\d+$/, /^\/(ficheros|mensajeria|static|media)\/[^?]*$/]
+const CHANGES = /\/(borrar|eliminar|quitar|leer|archivar|papelera|vaciar|subir|enviar)[\w-]*(\/|$)/i
+export function downloadUrl(path: string) {
+  const u = new URL(path, ORIGIN)
+  if (!isUmbria(u.href) || !FILES.some((r) => r.test(u.pathname)) || CHANGES.test(u.pathname)) throw new Error('Ese archivo no se puede descargar desde aquí.')
+  return u.href
+}
+export const safeName = (name: string) => basename(name.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim()).replace(/^\.+/, '').slice(0, 150) || 'archivo'
+const LARGEST = 250 * 2 ** 20
+/** Descarga un archivo de la web y lo guarda donde diga la persona. Se comprueba antes de preguntar dónde. */
+export async function saveDownload(win: BrowserWindow, partition: string, path: string, name: string) {
+  const url = downloadUrl(path)
+  let res: Response
+  try { res = await session.fromPartition(partition).fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(180_000) }) } catch (e: any) {
+    throw new Error(e?.name === 'TimeoutError' ? 'La web tarda demasiado en preparar el archivo.' : 'Sin conexión con Comunidad Umbría.')
+  }
+  // Una sesión caducada o un permiso que falta llegan como una página normal.
+  const page = /^text\/html/i.test(res.headers.get('content-type') ?? '') && !/^attachment/i.test(res.headers.get('content-disposition') ?? '')
+  if (!res.ok || page) throw new Error(res.status === 404 ? 'El archivo ya no está en la web.' : `La web no ha entregado el archivo${res.ok ? '' : ` (${res.status})`}.`)
+  if (Number(res.headers.get('content-length') ?? 0) > LARGEST) throw new Error('El archivo es demasiado grande para descargarlo aquí.')
+  const data = new Uint8Array(await res.arrayBuffer())
+  const r = await dialog.showSaveDialog(win, { defaultPath: join(app.getPath('downloads'), safeName(name)) })
+  if (r.canceled || !r.filePath) return false
+  await writeFile(r.filePath, data)
+  return true
 }

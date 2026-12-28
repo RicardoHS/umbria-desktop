@@ -2,9 +2,10 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { formResult, parseEmail } from '../lib/account'
 import { act, api } from '../lib/api'
-import { openWeb, toast } from '../lib/store'
+import RecoverPassword from './RecoverPassword.vue'
+import { openWeb, state, toast } from '../lib/store'
 
-const mail = ref(''), pass = reactive({ now: '', next: '', again: '', busy: false, bad: '' }), change = reactive({ to: '', now: '', busy: false, bad: '', done: '' }), leave = ref(false)
+const mail = ref(''), pass = reactive({ now: '', next: '', again: '', busy: false, bad: '' }), change = reactive({ to: '', now: '', busy: false, bad: '', done: '' }), leave = ref(false), forgot = ref(false)
 onMounted(async () => { try { mail.value = parseEmail(await api.html('/usuarios/correo', 3_600_000)) } catch { /* solo es informativo */ } })
 const mismatch = computed(() => !!pass.again && pass.next !== pass.again)
 // El servidor contesta con un 400 cuando la clave actual no vale o la nueva es débil.
@@ -34,8 +35,9 @@ async function email() {
     <label class="f">Contraseña nueva<input v-model="pass.next" class="field" type="password" autocomplete="new-password" required /></label>
     <label class="f">Repite la contraseña nueva<input v-model="pass.again" class="field" type="password" autocomplete="new-password" required :aria-invalid="mismatch" /><small v-if="mismatch">Las dos contraseñas nuevas no coinciden.</small></label>
     <p v-if="pass.bad" class="note" role="alert">{{ pass.bad }}</p>
-    <div class="row"><button class="btn main" :disabled="pass.busy || !pass.now || !pass.next || pass.next !== pass.again">{{ pass.busy ? 'Cambiando…' : 'Cambiar la contraseña' }}</button><button type="button" class="btn quiet" @click="openWeb('/cuenta/recuperar-clave', 'Recuperar contraseña')">La he olvidado</button></div>
+    <div class="row"><button class="btn main" :disabled="pass.busy || !pass.now || !pass.next || pass.next !== pass.again">{{ pass.busy ? 'Cambiando…' : 'Cambiar la contraseña' }}</button><button type="button" class="btn quiet" @click="forgot = true">La he olvidado</button></div>
   </form>
+  <RecoverPassword v-if="forgot" :who="state.user?.name" @close="forgot = false" />
   <h2>Cambiar el correo</h2><p v-if="mail" class="soft">El correo de tu cuenta es <strong>{{ mail }}</strong>.</p>
   <form @submit.prevent="email">
     <label class="f">Correo nuevo<input v-model="change.to" class="field" type="email" maxlength="250" autocomplete="email" required /><small>Recibirás un enlace en esa dirección. El cambio se hace cuando lo confirmes.</small></label>

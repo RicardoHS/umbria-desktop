@@ -18,6 +18,9 @@ function multipart(files: UploadFile[], form: [string, string | number][]) {
   return { body: new Uint8Array(Buffer.concat(parts.map((p) => Buffer.from(p as any)))), type: `multipart/form-data; boundary=${b}` }
 }
 
+/** Buscar en los textos del servidor tarda mucho más que lo demás, y subir un archivo depende de la conexión. */
+export const patience = (r: Req) => (r.file || r.files?.length || /^\/partidas\/(api\/buscar-partida\/|buscar-texto\b)/.test(r.path) ? 120_000 : 30_000)
+
 /** Peticiones con la misma sesión (cookies) que las páginas incrustadas. */
 export function electronTransport(ses: Session): Transport {
   // Django comprueba Origin y Referer en los POST; Chromium no deja fijarlos desde fetch.
@@ -45,7 +48,7 @@ export function electronTransport(ses: Session): Transport {
     }
     let res: Response
     try {
-      res = await ses.fetch(url.href, { method, headers, body, credentials: 'include', cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000) })
+      res = await ses.fetch(url.href, { method, headers, body, credentials: 'include', cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(patience(r))]) : AbortSignal.timeout(patience(r)) })
     } catch (e: any) {
       throw new Error(e?.name === 'TimeoutError' ? 'La web tarda demasiado en responder.' : 'Sin conexión con Comunidad Umbría.')
     }

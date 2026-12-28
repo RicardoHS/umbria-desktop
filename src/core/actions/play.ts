@@ -93,6 +93,14 @@ export const play: Area = {
     /** `ref` es «item:ID» o «folder:ID»: carpetas y elementos comparten orden. */
     orderAnnex: (kind, id, ref, side) => { if (!/^(item|folder):\d+$/.test(String(ref))) throw new Error('Referencia no válida'); return post(`${A}/${pick(kind, ['item', 'carpeta'])}/${n(id)}`, [['accion', 'ordenar_contenido'], ['referencia', ref], ['lado', pick(side, ['antes', 'despues'])]]) },
 
+    /** Sin carpeta, todos los de la partida. */
+    exportAnnex: (root, folder?) => ({ path: `${A}/${folder ? `carpeta/${n(folder)}` : `ppal/${n(root)}`}?accion=exportar_anexos` }),
+    /** Copia hecha con «exportar». Sin carpeta de destino se crea una nueva con ese nombre. */
+    importAnnex: (root, folder, json: string, name: string) => post(folder ? `${A}/carpeta/${n(folder)}` : `${A}/ppal/${n(root)}`, [['accion', 'importar_anexos'], ['datos', String(json)], ...(folder ? [] : [['carpeta_raiz', str(name, 250) || 'Anexos']] as Form)]),
+    importTexts: (folder, json: string) => post(`${A}/carpeta/${n(folder)}`, [['accion', 'importar_json'], ['datos', String(json)]]),
+    /** Dirección que puede leer cualquiera, sin cuenta. */
+    shareAnnex: (kind, id) => post(`${A}/${pick(kind, ['item', 'carpeta'])}/${n(id)}`, [['accion', 'enlace_publico']]),
+
     // ---------- música ----------
     newList: (g, title) => music(g, 'playlist', { accion: 'crear', titulo: str(title, 200) }),
     nameList: (g, id, title) => music(g, 'playlist', { accion: 'renombrar', playlist: n(id), titulo: str(title, 200) }),
