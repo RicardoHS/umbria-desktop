@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { act, api } from '../lib/api'
+import { act, api, on as subscribe } from '../lib/api'
 import { clock, nextTrack, trackMark, youtubeId } from '../lib/play-annex'
-import { attempt, toast, useCached } from '../lib/store'
+import { attempt, open, toast, useCached } from '../lib/store'
 import { debounce } from '../lib/util'
 import Icon from './Icon.vue'
 import PlayAsk from './PlayAsk.vue'
@@ -14,6 +14,27 @@ const lib = useCached(() => `/musica/api/partida/${p.game}/biblioteca`, 300_000)
 const lists = ref<any[]>([]), gm = computed(() => !!lib.data.value?.dirige), shown = ref(0), busy = ref(false)
 watch(lib.data, (d) => { lists.value = JSON.parse(JSON.stringify(d?.playlists ?? [])); if (!lists.value.some((l) => l.id === shown.value)) shown.value = lists.value[0]?.id ?? 0 })
 watch(() => [p.active, p.game], () => { if (p.active) lib.load() }, { immediate: true })
+const shared = ref<Awaited<ReturnType<typeof api.sharedMusic>>>([])
+watch([() => p.active, () => p.game, lib.error, lib.data], (_, __, cleanup) => {
+  shared.value = []
+  if (!p.active || (!lib.error.value && !lib.data.value) || lists.value.some(l => l.pistas?.length)) return
+  let stale = false
+  const refresh = async () => {
+    const tracks = await api.sharedMusic(p.game).catch(() => [])
+    if (!stale) shared.value = tracks
+  }
+  const queue = debounce(refresh, 400)
+  const off = subscribe('chronology:' + p.game, queue)
+  cleanup(() => { stale = true; off(); queue.cancel() })
+  refresh()
+})
+async function publicTrack(id: number, add = false) {
+  const result = await attempt(api.fresh(`/musica/api/pista/${id}`))
+  if (!result?.pista) return
+  const t = { ...result.pista, id }
+  if (add) emit('insert', trackMark(t))
+  else play(-1, t)
+}
 const cur = computed(() => lists.value.find((l) => l.id === shown.value))
 async function run<T>(f: () => Promise<T>) { if (busy.value) return; busy.value = true; try { return await attempt(f()) } finally { busy.value = false } }
 const call = (k: string, ...a: unknown[]) => act(`play.${k}`, p.game, ...a)
@@ -90,7 +111,7 @@ let from = -1
 </script>
 <template>
   <div class="mu">
-    <p v-if="lib.error.value && !lib.data.value" class="empty">{{ lib.error.value }}<br /><button class="btn" @click="lib.load()">Reintentar</button></p>
+    <p v-if="lib.error.value && !lib.data.value" class="note" role="status">{{ lib.error.value }}<br /><button class="btn" @click="lib.load()">Reintentar</button></p>
     <p v-else-if="!lib.data.value" class="soft">Cargando música…</p>
     <template v-else>
       <div class="row wrap"><div class="chips"><button v-for="l in lists" :key="l.id" class="chip" :class="{ on: l.id === shown }" @click="shown = l.id">{{ l.titulo }} <small>{{ l.pistas.length }}</small></button></div><button v-if="gm && !name" class="btn" @click="name = { id: 0, title: '' }"><Icon n="plus" />Lista</button>
@@ -112,16 +133,24 @@ let from = -1
               <div v-if="files.pages > 1" class="row"><button type="button" class="btn" :disabled="files.page < 2" @click="browse(files.page - 1)">Anterior</button><span class="soft">{{ files.page }} de {{ files.pages }}</span><button type="button" class="btn" :disabled="files.page >= files.pages" @click="browse(files.page + 1)">Siguiente</button></div></template>
             <p v-if="error" class="note" role="alert" style="margin: 0">{{ error }}</p></form></template>
       </template>
-      <p v-else class="empty">{{ gm ? 'Crea una lista para poner música a la partida.' : 'Esta partida no tiene música.' }}</p>
-      <section v-if="now" class="player" aria-label="Reproductor">
+      <p v-else-if="!shared.length" class="empty">{{ gm ? 'Crea una lista para poner música a la partida.' : 'Esta partida no tiene música.' }}</p>
+    </template>
+    <div v-if="shared.length" class="list">
+      <h3 class="chap">Compartidas en los mensajes</h3>
+      <div v-for="track in shared" :key="track.id" class="row wrap">
+        <button class="btn quiet grow" @click="publicTrack(track.id)">{{ now?.track.id === track.id && on ? '❚❚' : '▶' }} {{ track.titulo }}</button>
+        <button v-if="pick" class="btn" @click="publicTrack(track.id, true)">Insertar</button>
+        <button v-else class="btn" @click="open({ kind: 'scene', title: 'Escena', game, scene: track.scene, message: track.msg })">Ver mensaje</button>
+      </div>
+    </div>
+    <section v-if="now" class="player" aria-label="Reproductor">
         <iframe v-if="yt" ref="frame" :key="now.track.id" :src="yt" title="Reproductor de YouTube" allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin" @load="hello" />
         <audio v-else ref="audio" :key="`${now.track.id}${direct}`" :src="src" autoplay @loadedmetadata="audio!.volume = vol / 100; len = audio!.duration * 1000" @timeupdate="pos = audio!.currentTime * 1000" @play="on = true" @pause="on = false" @ended="ended" @error="broken" />
         <div class="grow"><strong class="cut">{{ now.track.titulo }}</strong><p v-if="fail.trim()" class="soft" role="alert">{{ fail }}</p>
           <div class="row"><button class="ico" title="Anterior" aria-label="Pista anterior" @click="step(-1)"><Icon n="back" /></button><button class="ico" :title="on ? 'Pausa' : 'Reproducir'" :aria-label="on ? 'Pausar' : 'Reproducir'" @click="toggle">{{ on ? '❚❚' : '▶' }}</button><button class="ico" title="Siguiente" aria-label="Pista siguiente" @click="step(1)"><Icon n="next" /></button>
             <span class="soft tm">{{ clock(pos) || '0:00' }}</span><input v-if="!yt" class="grow" type="range" min="0" :max="len || 1" :value="pos" aria-label="Posición" @input="audio!.currentTime = Number(($event.target as HTMLInputElement).value) / 1000" /><span v-else class="grow" /><span class="soft tm">{{ clock(len) }}</span><input v-model.number="vol" type="range" min="0" max="100" style="width: 80px" aria-label="Volumen" title="Volumen" /></div></div>
         <button class="ico" title="Parar" aria-label="Parar" @click="stop"><Icon n="x" /></button>
-      </section>
-    </template>
+    </section>
   </div>
 </template>
 <style scoped>

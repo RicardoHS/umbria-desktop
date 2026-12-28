@@ -1,10 +1,51 @@
-export const KINDS = { pj: 'Protagonistas', pnj: 'Otros personajes', lugar: 'Lugares', pista: 'Pistas', objeto: 'Objetos', grupo: 'Grupos', nota: 'Notas' } as const
+import { flag } from './scene-status'
+
+export const KINDS = { pj: 'Protagonistas', pnj: 'PNJ', lugar: 'Lugares', pista: 'Pistas', objeto: 'Objetos', grupo: 'Grupos', nota: 'Notas' } as const
 export type WikiKind = keyof typeof KINDS
 /** Dónde se menciona: un mensaje concreto, con la frase que se apuntó. */
 export interface Ref { scene: number; msg: number; who?: string; quote?: string }
 export interface Entry { id: string; game: number; kind: WikiKind; name: string; aliases: string[]; text: string; image?: string; char?: number; refs: Ref[]; solved?: boolean; updated: number }
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+/** Nadie escribe siempre el nombre completo: vale la primera palabra si es distintiva. */
+const short = (n: string) => { const w = n.split(/\s+/); return w.length > 1 && w[0].length > 3 && !/^(el|la|los|las|don|doña|sir|capit[aá]n|señora?|doctora?|hermana?|padre|madre|maestr[oa]|rey|reina|lord|lady|conde(sa)?|bar[oó]n(esa)?)$/i.test(w[0]) ? [w[0]] : [] }
+
+export function characterKind(c: any): 'pj' | 'pnj' {
+  const npc = flag(c.es_pnj) ?? flag(c.pnj)
+  if (npc !== undefined) return npc ? 'pnj' : 'pj'
+  const type = String(c.tipo ?? '').toLowerCase()
+  if (type === 'pj' || type === 'pnj') return type
+  return c.jugadores?.length || flag(c.asignado_usuario) ? 'pj' : 'pnj'
+}
+
+/** Une el reparto visible con las fichas anotadas sin sustituir sus nombres, imágenes o notas. */
+export function characterEntries(game: number, own: Entry[], ...sources: any[]): Entry[] {
+  const roster = new Map<number, any>()
+  for (const source of sources) {
+    const rows = Array.isArray(source) ? source : [source?.personajes, source?.pjs].filter(Array.isArray).flat()
+    const npcs = Array.isArray(source?.pnjs) ? source.pnjs.map((c: any) => ({ ...c, es_pnj: true })) : []
+    for (const c of [...rows, ...npcs]) {
+      const id = Number(c?.id_personaje ?? c?.id)
+      if (!Number.isSafeInteger(id) || id <= 0 || !c?.nombre?.trim?.()) continue
+      roster.set(id, { ...roster.get(id), ...c, id })
+    }
+  }
+  const entries = own.map(e => ({ ...e }))
+  for (const c of roster.values()) {
+    const name = c.nombre.trim()
+    const found = entries.find(e => e.char === c.id) ?? entries.find(e =>
+      !e.char && (e.kind === 'pj' || e.kind === 'pnj') && [e.name, ...e.aliases].some(n => fold(n) === fold(name)))
+    if (found) {
+      found.char = c.id
+      found.image ||= c.imagen
+    } else {
+      entries.push({ id: 'pj-' + c.id, game, kind: characterKind(c), name, aliases: short(name), text: '',
+        image: c.imagen, char: c.id, refs: [], updated: 0 })
+    }
+  }
+  return entries
+}
+
 export interface Matcher { re: RegExp; of(word: string): string | undefined }
 /** Reconoce en un texto los nombres de la enciclopedia, sin distinguir tildes ni mayúsculas y por palabras enteras. Gana el nombre más largo. */
 export function matcher(entries: Pick<Entry, 'id' | 'name' | 'aliases'>[]): Matcher | null {

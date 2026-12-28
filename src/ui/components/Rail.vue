@@ -33,5 +33,11 @@ const isOn = (k: Kind) => tab.value?.kind === k && !tab.value.game
     <span class="low" /><button class="r" title="Informar de un error" aria-label="Informar de un error" @click="state.report = true"><Icon n="bug" /></button>
     <button class="r" title="Área privada" aria-label="Área privada" :class="{ on: isOn('account') }" @click="open({ kind: 'account', title: 'Área privada' })"><Icon n="user" /></button>
     <button class="r" title="Ajustes" aria-label="Ajustes" :class="{ on: isOn('settings') }" @click="open({ kind: 'settings', title: 'Ajustes' })"><Icon n="gear" /></button>
+    <button v-if="state.update?.current" class="version" :title="`Umbría Desktop ${state.update.current} · Actualizaciones`" :aria-label="`Versión ${state.update.current}, ver actualizaciones`" @click="open({ kind: 'settings', title: 'Ajustes', q: 'updates' })">v{{ state.update.current }}</button>
   </nav>
 </template>
+<style scoped>
+.rail { padding-bottom: 0 }
+.version { text-align: center; position: sticky; bottom: 0; flex: none; width: 100%; padding: 5px 1px 9px; font-size: 11px; font-variant-numeric: tabular-nums; background: var(--bg); color: var(--soft); overflow-wrap: anywhere; z-index: 1 }
+.version:hover { color: var(--accent); text-decoration: underline }
+</style>

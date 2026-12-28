@@ -120,7 +120,7 @@ watch(() => p.active, (active) => { if (!active) dialog.value?.close() })
   <div class="reader" :style="{ '--scene-leading': look.scene.lineHeight }" :class="{ 'no-faces': !look.scene.readers }">
     <SceneMinimap v-if="ready && look.scene.minimap !== 'off'" :map="map" :start="start" :end="end" :busy="busy"
       :fresh="fresh && map.position(fresh)" :saved="look.scene.navigation && mark ? map.position(mark) : undefined" @jump="jump" />
-    <slot />
+    <slot :map="map" />
   </div>
   <div v-if="ready && look.scene.navigation" class="navigator" role="group" aria-label="Navegar por la escena">
     <button v-if="history.length" :disabled="busy" title="Volver al punto anterior" aria-label="Volver al punto anterior" @click="jump(history.at(-1)!, true)"><Icon n="back" /><span>Volver</span></button>

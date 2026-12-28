@@ -3,7 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../lib/api'
 import { abs } from '../lib/sanitize'
 import { useCached } from '../lib/store'
-import { fold } from '../lib/util'
+import { look } from '../lib/look'
+import { rankBy } from '../lib/util'
 import CharacterActions from './CharacterActions.vue'
 import CharacterForm from './CharacterForm.vue'
 import CharacterGroups from './CharacterGroups.vue'
@@ -18,7 +19,11 @@ const path = () => `/partidas/api/get-pjs-cinta/${p.game}`
 const list = useCached<any[]>(path), groups = useCached<any[]>(() => `/partidas/api/get-grupos/${p.game}`, 600_000)
 onMounted(() => { list.load(); groups.load() })
 const q = ref(''), group = ref(0), form = ref<number | null>(null), more = ref<any>(null), sheet = ref(0), library = ref(false), grouping = ref(false)
-const shown = computed(() => { const t = fold(q.value.trim()); return (list.data.value ?? []).filter((c) => (!group.value || inGroup(c, group.value)) && (!t || fold(`${c.nombre} ${c.rol} ${c.jugadores?.map((j: any) => j.nombre).join(' ')}`).includes(t))).sort((a, b) => Number(!!b.jugadores?.length) - Number(!!a.jugadores?.length) || a.nombre.localeCompare(b.nombre, 'es')) })
+const shown = computed(() => {
+  const people = (list.data.value ?? []).filter(c => !group.value || inGroup(c, group.value))
+    .sort((a, b) => Number(!!b.jugadores?.length) - Number(!!a.jugadores?.length) || a.nombre.localeCompare(b.nombre, 'es'))
+  return rankBy(people, q.value, c => c.nombre, c => [c.rol, ...(c.jugadores?.map((j: any) => j.nombre) ?? [])].join(' '), undefined, look.scene.approximate)
+})
 const inGroup = (c: any, g: number) => (c.grupos ?? []).some((x: any) => Number(x?.id ?? x) === g)
 const reload = async () => { list.data.value = await api.fresh(path()) }
 /** La web contesta con el personaje tal y como queda: no hace falta pedir la lista otra vez. */

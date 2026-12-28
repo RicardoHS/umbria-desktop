@@ -11,7 +11,7 @@ const ms = (v: number | string) => (typeof v === 'number' ? v : Date.parse(v))
   <article class="msg">
     <component :is="link ? 'button' : 'div'" class="portrait" :title="link ? `Ver la ficha de ${name}` : undefined" @click.stop="link && $emit('face', $event)"><Face :src="src" :name="name" /></component>
     <div class="body">
-      <header class="head"><div class="names"><span class="who">{{ name }}</span><span v-if="role" class="role">{{ role }}</span></div><time class="meta" :title="fullDate(ms(at))">{{ when(ms(at)) }}</time><div v-if="$slots.acts" class="acts" @click.stop><slot name="acts" /></div></header>
+      <header class="head"><div class="names"><span class="who">{{ name }}</span><slot name="number" /><span v-if="role" class="role">{{ role }}</span></div><div v-if="$slots.acts" class="acts" @click.stop><slot name="acts" /></div><time class="meta" :title="fullDate(ms(at))">{{ when(ms(at)) }}</time></header>
       <slot name="to" /><slot />
     </div>
   </article>

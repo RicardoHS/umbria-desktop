@@ -5,7 +5,8 @@ import { said, type Template } from '../lib/board'
 import type { BoardStore } from '../lib/board-store'
 import { abs } from '../lib/sanitize'
 import { useCached } from '../lib/store'
-import { fold } from '../lib/util'
+import { look } from '../lib/look'
+import { rankBy } from '../lib/util'
 import BoardIcon from './BoardIcon.vue'
 import Icon from './Icon.vue'
 
@@ -13,7 +14,7 @@ const p = defineProps<{ s: BoardStore; placing: number }>(), emit = defineEmits<
 const q = ref(''), more = ref(false), picked = ref<number[]>([]), busy = ref(false), error = ref(''), ask = ref(0), gone = ref(false), name = ref('')
 const m = s.theMark, groups = useCached<any>(() => `/tableros3/plantillas?tablero_id=${s.id}`, 86_400_000)
 watch(m, (v, o) => { if (v?.id !== o?.id) { gone.value = false; name.value = v?.descripcion ?? '' } }, { immediate: true })
-const list = computed(() => s.board.value!.marcadores.filter((t) => (t.puedeEditar || s.gm.value) && fold(t.descripcion).includes(fold(q.value.trim()))))
+const list = computed(() => rankBy(s.board.value!.marcadores.filter(t => t.puedeEditar || s.gm.value), q.value, t => t.descripcion, undefined, undefined, look.scene.approximate))
 const edit = reactive({ on: false, id: 0, descripcion: '', ancho: 1, alto: 1, soloDirector: false, ajustarGrid: false, oficial: false }), file = ref<File | null>(null)
 const start = (t?: Template) => { Object.assign(edit, { id: 0, descripcion: '', ancho: 1, alto: 1, soloDirector: false, ajustarGrid: false, oficial: false }, t, { on: true }); file.value = null; error.value = '' }
 async function run(f: () => Promise<void>) { busy.value = true; error.value = ''; try { await f() } catch (e: any) { error.value = e.message } finally { busy.value = false } }

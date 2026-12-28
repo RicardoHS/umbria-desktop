@@ -4,9 +4,11 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 
 - Escenas en pestañas, con la portada de cada partida, y vista partida en dos.
 - Mensajes con retratos grandes y las caras de quienes los han leído. Los anteriores se cargan solos al subir, y un minimapa enseña la escena entera.
-- Buscador siempre a la vista, con vista previa, sobre lo descargado en el equipo.
+- Inicio de partida con últimas intervenciones, estadísticas, borradores y escenas abiertas o cerradas.
+- Indexación automática al entrar y búsqueda local que admite erratas. Entre comillas se buscan frases exactas.
 - «Te toca»: qué escenas esperan tu respuesta, con recordatorio.
-- Enciclopedia de cada partida, enlazada desde los mensajes.
+- Enciclopedia con personajes y PNJ, accesible desde el panel derecho y los mensajes.
+- F5 o Ctrl+R (⌘R en Mac) para recargar. Ctrl+Mayús+T (⌘⇧T en Mac) recupera la pestaña en su posición.
 - Panel de dirección: quién lleva días sin escribir y qué tiradas parecen pendientes.
 - Envíos programados y mensajes escritos sin conexión, que salen al volver.
 - Exportar una partida a EPUB o PDF.
@@ -14,13 +16,13 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 
 ## Compilarlo
 
-    npm ci
+    npm ci --ignore-scripts
     npm run build && npm start    # abrir la aplicación
     npm run dev                   # desarrollo con recarga
     npm test && npm run check     # pruebas y tipos
     npm run dist                  # instalador del sistema en el que se ejecuta
 
-El flujo `.github/workflows/build.yml` genera los instaladores de los tres sistemas. No van firmados: Windows y macOS avisan al abrirlos por primera vez. [Cómo publicar una versión](docs/evaluacion.md#actualizaciones).
+El flujo de GitHub Actions genera instaladores para Windows, Linux y macOS Intel y Apple Silicon. La firma de Apple y la instalación automática en Mac dependen de la configuración de la compilación. [Cómo publicar una versión](docs/evaluacion.md#actualizaciones).
 
 ## Más
 

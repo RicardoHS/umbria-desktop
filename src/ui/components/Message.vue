@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Msg } from '../../core/types'
+import { look } from '../lib/look'
 import { openUrl } from '../lib/store'
 import { popup, type Items } from '../lib/menu'
 import Face from './Face.vue'
@@ -9,8 +10,13 @@ import Poll from './Poll.vue'
 import Post from './Post.vue'
 import Prose from './Prose.vue'
 
-const p = defineProps<{ m: Msg; game: number; manage: boolean; selected: boolean; selecting: boolean; hit: boolean; options: () => Items }>()
+const p = defineProps<{ m: Msg; position: number; positions?: { partial: boolean; numbers: Record<number, number> }; game: number; manage: boolean; selected: boolean; selecting: boolean; hit: boolean; options: () => Items }>()
 const emit = defineEmits<{ edit: []; remove: []; quote: []; select: [MouseEvent]; sheet: [number] }>()
+const inGame = computed(() => {
+  const n = p.positions?.numbers[p.m.id]
+  if (n === undefined) return ''
+  return p.positions?.partial ? '≥' + (p.position + n).toLocaleString('es') : n.toLocaleString('es')
+})
 const rolls = computed(() => (p.m.tiradas ?? []).map((t: any) => t.fila).filter(Boolean))
 const to = computed(() => p.m.destinatarios.filter((d) => d.id !== p.m.emisor.id_personaje))
 const read = computed(() => to.value.filter((d) => d.leido).length)
@@ -20,6 +26,12 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
 </script>
 <template>
   <Post :id="`m${m.id}`" :src="m.emisor.url" :name="m.emisor.nombre" :role="m.emisor.rol" :at="m.fecha * 1000" :link="!!m.emisor.id_personaje" :class="{ sel: selected, hit, gm: m.gm_only, picking: selecting }" @face="emit('sheet', m.emisor.id_personaje!)" @click="selecting && emit('select', $event)" @contextmenu="popup($event, options())">
+    <template #number>
+      <span class="post-index" v-if="look.scene.postNumber || (look.scene.gameNumber && inGame)">
+        <span v-if="look.scene.postNumber" :aria-label="`Mensaje ${position} de la escena`" title="Posición en la escena">#{{ position.toLocaleString('es') }}</span>
+        <small v-if="look.scene.gameNumber && inGame" :title="positions?.partial ? 'Mínimo conocido. Descarga la partida para ver la posición completa.' : 'Posición por fecha entre los mensajes visibles de la partida'">Partida {{ inGame }}</small>
+      </span>
+    </template>
     <template #acts>
       <button class="ico" title="Citar en mi mensaje" aria-label="Citar en mi mensaje" @click="emit('quote')"><Icon n="quote" /></button>
       <button v-if="m.permisos.editar" class="ico" title="Editar" aria-label="Editar" @click="emit('edit')"><Icon n="edit" /></button>
@@ -43,3 +55,7 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
     <Poll v-for="e in m.encuestas ?? []" :key="e.id ?? e" :poll="e" />
   </Post>
 </template>
+<style scoped>
+.post-index { display: inline-flex; align-items: baseline; gap: 7px; margin-inline-start: 9px; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; font-weight: 550 }
+.post-index small { font-size: 11px; font-weight: 400 }
+</style>

@@ -1,4 +1,6 @@
 import type { Draft, Hit, Msg, Scene, Sql } from './types'
+import { finished } from './scene-status'
+import { messageQuery, Vocabulary } from './search'
 import { plain } from './html'
 
 const SCHEMA = `
@@ -12,9 +14,11 @@ create table if not exists messages(
   id integer primary key, scene integer not null, game integer not null, page integer not null, idx integer not null,
   author text not null, char_id integer, ts integer not null, text text not null, json text not null);
 create index if not exists messages_scene on messages(scene, page, idx);
+create index if not exists messages_chronology on messages(game, ts, id, scene);
 create table if not exists pages(scene integer, page integer, ts integer not null, primary key(scene, page));
 create virtual table if not exists messages_fts using fts5(text, author, content='messages', content_rowid='id',
   tokenize="unicode61 remove_diacritics 2");
+create virtual table if not exists messages_terms using fts5vocab(messages_fts, 'row');
 create trigger if not exists m_ai after insert on messages begin
   insert into messages_fts(rowid, text, author) values (new.id, new.text, new.author); end;
 create trigger if not exists m_ad after delete on messages begin
@@ -32,20 +36,13 @@ create table if not exists outbox(id integer primary key autoincrement, owner in
 create table if not exists marks(scene integer primary key, message integer);
 `
 
-export interface SearchQuery { q: string; game?: number; scene?: number; author?: string; from?: number; to?: number; limit?: number; offset?: number; order?: 'rank' | 'new' | 'old' }
+export interface SearchQuery { q: string; approximate?: boolean; game?: number; scene?: number; author?: string; from?: number; to?: number; limit?: number; offset?: number; order?: 'rank' | 'new' | 'old' }
 
 /** Convierte lo que escribe el usuario en una consulta FTS segura: cada palabra es un prefijo y "así" una frase. */
-export function ftsQuery(q: string): string {
-  const out: string[] = []
-  for (const m of q.matchAll(/"([^"]+)"|(\S+)/g)) {
-    const words = (m[1] ?? m[2]).match(/[\p{L}\p{N}]+/gu)
-    if (!words) continue
-    out.push(m[1] ? `"${words.join(' ')}"` : words.map((w) => `"${w}"*`).join(' '))
-  }
-  return out.join(' ')
-}
+export function ftsQuery(q: string): string { return messageQuery(q).prefix }
 
 export class Db {
+  private vocabulary?: Vocabulary
   constructor(readonly sql: Sql) {
     sql.exec(SCHEMA)
   }
@@ -85,25 +82,32 @@ export class Db {
   }
   private scene = (r: any): Scene => ({
     id: r.id, game: r.game, title: r.title, kind: r.kind, pos: r.pos, desc: r.descr, meta: JSON.parse(r.meta),
+    finished: r.info ? finished(JSON.parse(r.info)) : undefined,
     canEdit: !!r.can_edit, count: r.total, first: r.first ?? undefined, last: r.last ?? undefined,
   })
   /** Sustituye la lista de escenas de una partida. Las que ya no existen se borran con sus mensajes. */
   putScenes(game: number, list: Scene[]): boolean {
-    const sig = () => JSON.stringify(this.sql.all('select id,title,kind,pos,descr,meta,can_edit from scenes where game=? order by id', game))
+    const sig = () => JSON.stringify(this.sql.all("select id,title,kind,pos,descr,meta,can_edit,json_extract(info, '$.escena_finalizada') closed from scenes where game=? order by id", game))
     const before = sig()
     this.tx(() => {
       const ids = new Set(list.map((s) => s.id))
       for (const s of this.sql.all('select id from scenes where game=?', game)) if (!ids.has(s.id)) this.dropScene(s.id)
-      for (const s of list)
+      for (const s of list) {
         this.sql.run(
           `insert into scenes(id,game,title,kind,pos,descr,meta,can_edit) values(?,?,?,?,?,?,?,?)
            on conflict(id) do update set game=excluded.game,title=excluded.title,kind=excluded.kind,pos=excluded.pos,
            descr=excluded.descr,meta=excluded.meta,can_edit=excluded.can_edit`,
           s.id, game, s.title, s.kind, s.pos, s.desc, JSON.stringify(s.meta), s.canEdit ? 1 : 0)
+        if (s.finished !== undefined) this.setFinished(s.id, s.finished)
+      }
     })
     return before !== sig()
   }
+  setFinished(id: number, closed: boolean) {
+    this.sql.run("update scenes set info=json_set(coalesce(info,'{}'), '$.escena_finalizada', ?) where id=?", Number(closed), id)
+  }
   dropScene(id: number) {
+    this.vocabulary = undefined
     this.sql.run('delete from messages where scene=?', id)
     this.sql.run('delete from pages where scene=?', id)
     this.sql.run('delete from scenes where id=?', id)
@@ -122,10 +126,17 @@ export class Db {
    * Guarda una página tal como la da el servidor.
    * `onlyAppended` es false si algún mensaje conocido cambió de sitio: las páginas anteriores pueden estar desfasadas.
    */
-  putPage(scene: number, game: number, page: number, meta: any, msgs: Msg[]): { changed: boolean; onlyAppended: boolean } {
+  putPage(scene: number, game: number, page: number, meta: any, msgs: Msg[]): { changed: boolean; closureChanged: boolean; permissionsChanged: boolean; onlyAppended: boolean } {
+    const previous = this.pageInfo(scene)
+    const before = JSON.parse(previous?.info ?? '{}')
+    const closed = finished(meta) ?? finished(before) ?? false
+    meta = { ...meta, escena_finalizada: closed }
+    const closureChanged = closed !== finished(before)
+    const permissionsChanged = meta.permissions?.nuevo_mensaje !== before.permissions?.nuevo_mensaje
     const old = this.sql.all('select id, json from messages where scene=? and page=? order by idx', scene, page)
     const known = this.cachedPages(scene).has(page)
     const same = old.length === msgs.length && old.every((o, i) => o.id === msgs[i].id && o.json === JSON.stringify(msgs[i]))
+    if (!same || meta.pages < previous?.pages) this.vocabulary = undefined
     const onlyAppended = !known || old.every((o, i) => o.id === msgs[i]?.id)
     this.tx(() => {
       if (!same) {
@@ -146,30 +157,74 @@ export class Db {
         scene, game, meta.escena.title)
       this.sql.run('update scenes set pages=?, total=?, info=? where id=?', meta.pages, meta.messages, JSON.stringify(meta), scene)
     })
-    return { changed: !same, onlyAppended }
+    return { changed: !same || closureChanged || permissionsChanged, closureChanged, permissionsChanged, onlyAppended }
   }
-  dropMessage(id: number) { this.sql.run('delete from messages where id=?', id) }
+  dropMessage(id: number) { this.vocabulary = undefined; this.sql.run('delete from messages where id=?', id) }
 
   search(s: SearchQuery): { hits: Hit[]; ms: number } {
     const t = performance.now()
-    const match = ftsQuery(s.q), w: string[] = [], p: any[] = []
-    const add = (cond: string, v: unknown) => { if (v) { w.push(cond); p.push(v) } }
-    add('messages_fts match ?', match)
+    const query = messageQuery(s.q), w: string[] = [], p: unknown[] = []
+    const add = (cond: string, value: unknown) => { if (value !== undefined && value !== '') { w.push(cond); p.push(value) } }
     add('m.game=?', s.game); add('m.scene=?', s.scene); add('m.author=?', s.author); add('m.ts>=?', s.from); add('m.ts<=?', s.to)
-    // Sin palabras ni otro filtro que la partida no hay nada que buscar.
-    if (!match && !s.author && !s.scene && !s.from && !s.to) return { hits: [], ms: 0 }
-    const order = s.order === 'old' ? 'm.ts' : s.order === 'new' || !match ? 'm.ts desc' : 'rank'
-    const rows = this.sql.all(
-      `select m.id, m.scene, m.game, m.author, m.ts, sc.title st, json_extract(m.json, '$.emisor.url') face,
-         ${match ? "snippet(messages_fts, 0, char(1), char(2), '…', 18)" : 'substr(m.text, 1, 220)'} sn
-       from ${match ? 'messages_fts join messages m on m.id=messages_fts.rowid' : 'messages m'} left join scenes sc on sc.id=m.scene
-       where ${w.join(' and ')} order by ${order} limit ? offset ?`, ...p, s.limit ?? 60, s.offset ?? 0)
+    if (!query.prefix && !s.author && !s.scene && s.from === undefined && s.to === undefined) return { hits: [], ms: 0 }
+    const limit = Math.max(0, s.limit ?? 60), rows: any[] = []
+    let skip = Math.max(0, s.offset ?? 0)
+    const ranked = !!query.prefix && (!s.order || s.order === 'rank')
+    const order = s.order === 'old' ? 'm.ts, m.id' : (ranked ? 'rank, ' : '') + 'm.ts desc, m.id desc'
+    const expand = () => s.approximate === false ? query.prefix : query.expand(() =>
+      this.vocabulary ??= new Vocabulary(this.sql.all('select term from messages_terms where length(term) between 3 and 34')))
+    const read = (match: string, similar = false) => {
+      const where = match ? ['messages_fts match ?', ...w] : w
+      const result = this.sql.all(
+        `select m.id, m.scene, m.game, m.author, m.ts, sc.title st, json_extract(m.json, '$.emisor.url') face,
+           ${match ? "snippet(messages_fts, 0, char(1), char(2), '…', 18)" : 'substr(m.text, 1, 220)'} sn
+         from ${match ? 'messages_fts join messages m on m.id=messages_fts.rowid' : 'messages m'} left join scenes sc on sc.id=m.scene
+         where ${where.join(' and ')} order by ${order} limit ? offset ?`,
+        ...(match ? [match] : []), ...p, limit - rows.length, skip)
+      // Solo contamos si el desplazamiento rebasa un grupo completo.
+      if (ranked && skip && !result.length) {
+        const { n } = this.sql.get(`select count(*) n from messages_fts join messages m on m.id=messages_fts.rowid where ${where.join(' and ')}`, match, ...p)
+        skip = Math.max(0, skip - n)
+      } else skip = 0
+      for (const r of result) rows.push({ ...r, similar })
+    }
+    if (!ranked) read(expand())
+    else {
+      // Los grupos están anidados. NOT evita repetir un mensaje al ampliar la consulta.
+      let prior = ''
+      for (const term of [() => query.phrase, () => query.exact, () => query.prefix, expand]) {
+        if (rows.length >= limit) break
+        const value = term()
+        if (value === prior) continue
+        read(prior ? `(${value}) NOT (${prior})` : value, term === expand)
+        prior = value
+      }
+    }
     const names = new Map<number, string>()
     const name = (g: number) => names.get(g) ?? (names.set(g, this.kv(`game:${g}`)?.v?.title ?? ''), names.get(g)!)
     return {
-      hits: rows.map((r) => ({ id: r.id, scene: r.scene, game: r.game, author: r.author, ts: r.ts, sceneTitle: r.st ?? '', gameTitle: name(r.game), snippet: r.sn, face: r.face ?? '' })),
+      hits: rows.map((r) => ({ id: r.id, scene: r.scene, game: r.game, author: r.author, ts: r.ts, sceneTitle: r.st ?? '', gameTitle: name(r.game), snippet: r.sn, similar: r.similar, face: r.face ?? '' })),
       ms: performance.now() - t,
     }
+  }
+  /** Escenas sin descargar, con huecos o cuya última página ya toca comprobar. */
+  missingScenes(game: number, before = 0) {
+    return this.sql.all<{ id: number }>(`select s.id from scenes s where game=? and
+      (s.pages=0 or (select count(*) from pages where scene=s.id)<>s.pages
+       or (select count(*) from messages where scene=s.id)<>s.total
+       or coalesce((select ts from pages where scene=s.id and page=s.pages),0)<?)
+      order by pos`, game, before).map(row => row.id)
+  }
+  /** Posición cronológica entre los mensajes visibles de una partida. Nunca usa el ID global como contador. */
+  gamePositions(game: number, scene: number) {
+    const partial = !this.kv(`scenesAt:${game}`) || this.missingScenes(game).length > 0
+    const rows = this.sql.all(`select id,n from (
+      select id,scene,row_number() over (order by ts,id) n from messages where game=?
+    ) where scene=? order by n`, game, scene)
+    const numbers: Record<number, number> = {}
+    // Al faltar páginas aún conocemos cuántos mensajes anteriores hay en esta misma escena.
+    rows.forEach(({ id, n }, index) => { numbers[id] = partial ? n - index - 1 : n })
+    return { partial, numbers }
   }
   authors(game?: number): string[] {
     return this.sql.all(`select author, count(*) n from messages ${game ? 'where game=?' : ''} group by author order by n desc limit 200`, ...(game ? [game] : [])).map((r) => r.author)
@@ -215,6 +270,7 @@ export class Db {
   }
   /** Vacía la copia de datos del servidor. Los borradores, la cola de envíos, la enciclopedia y las preferencias no se tocan. */
   clearCache(scope: 'cache' | 'logout' = 'cache') {
+    this.vocabulary = undefined
     this.tx(() => {
       for (const t of ['messages', 'pages', 'scenes']) this.sql.run(`delete from ${t}`)
       this.sql.run("delete from kv where k not like 'pref:%' and k not like 'ui:%' and k not in ('user','owner')")

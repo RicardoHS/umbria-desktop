@@ -5,27 +5,45 @@ import { api, on } from '../lib/api'
 import { drop as popdown } from '../lib/menu'
 import { gameMenu, sceneMenu } from '../lib/menus'
 import { attempt, front, game, open, state, tab, toast, unread } from '../lib/store'
-import { arrange, type Order } from '../lib/timeline'
-import { fold, when } from '../lib/util'
+import { arrange, byStatus, type Order } from '../lib/timeline'
+import { look } from '../lib/look'
+import { rankBy, when } from '../lib/util'
 import Cover from './Cover.vue'
 import Icon from './Icon.vue'
 
 const scenes = ref<Scene[]>([]), filter = ref(''), order = ref<Order>('manual'), error = ref(''), drag = ref(0), over = ref(0), busy = ref(false)
+const folded = ref<string[]>([])
+function toggle(key: string) {
+  folded.value = folded.value.includes(key) ? folded.value.filter(k => k !== key) : [...folded.value, key]
+  api.setPref(`foldedScenes:${state.game}`, folded.value)
+}
 let off = () => {}
 // Las partidas públicas ajenas no están en la lista propia; su nombre lo sabe la pestaña.
 const title = computed(() => game.value?.title ?? state.tabs.find((t) => t.kind === 'game' && t.game === state.game)?.title ?? 'Partida')
 const gm = computed(() => game.value?.role === 'director')
 watch(() => state.game, async (id) => {
-  off(); scenes.value = []; error.value = ''; filter.value = ''
+  off(); scenes.value = []; folded.value = []; error.value = ''; filter.value = ''
   if (!id) return
-  off = on(`scenes:${id}`, async () => { if (state.game === id) scenes.value = await api.localScenes(id) })
-  order.value = (await api.pref(`order:${id}`)) ?? 'manual'
-  scenes.value = await api.localScenes(id)
-  try { const s = await api.scenes(id); if (state.game === id) scenes.value = s } catch (e: any) { if (!scenes.value.length) error.value = e.message }
+  const refresh = async () => { const list = await api.localScenes(id); if (state.game === id) scenes.value = list }
+  off = on(`scenes:${id}`, refresh)
+  const [sort, hidden] = await Promise.all([api.pref(`order:${id}`), api.pref(`foldedScenes:${id}`), refresh()])
+  if (state.game !== id) return
+  order.value = sort ?? 'manual'
+  folded.value = Array.isArray(hidden) ? hidden : []
+  try { const s = await api.scenes(id); if (state.game === id) scenes.value = s } catch (e: any) { if (state.game === id && !scenes.value.length) error.value = e.message }
 }, { immediate: true })
 onScopeDispose(() => off())
 const setOrder = (o: Order) => { order.value = o; api.setPref(`order:${state.game}`, o) }
-const chapters = computed(() => arrange(scenes.value.filter((s) => fold(s.title).includes(fold(filter.value))), order.value))
+const groups = computed(() => {
+  const q = filter.value.trim()
+  const items = q ? rankBy(scenes.value, q, s => s.title, s => s.meta.chapter ?? '', s => unread(s.id) ? 8 : 0, look.scene.approximate) : scenes.value
+  const list = look.scene.groupScenes ? byStatus(items) : [{ key: '', label: '', scenes: items }]
+  return list.filter(g => g.scenes.length).map(g => ({
+    ...g, folded: !q && folded.value.includes(g.key),
+    chapters: q ? [{ name: '', scenes: g.scenes }] : arrange(g.scenes, order.value),
+    news: g.scenes.reduce((n, s) => n + unread(s.id), 0),
+  }))
+})
 const go = (s: Scene, e?: MouseEvent) => open({ kind: 'scene', scene: s.id, game: s.game, title: s.title }, !!e && (e.ctrlKey || e.metaKey || e.button === 1))
 
 async function drop(target: Scene) {
@@ -56,24 +74,37 @@ async function drop(target: Scene) {
         <div class="seg" role="group" aria-label="Orden de las escenas">
           <button v-for="[k, t, h] in ([['manual', 'Director', 'El orden que ha puesto el director'], ['story', 'Historia', 'Cronología dentro de la ficción'], ['activity', 'Reciente', 'Lo último escrito, arriba']] as const)" :key="k" :class="{ on: order === k }" :title="h" :aria-pressed="order === k" @click="setOrder(k)">{{ t }}</button>
         </div>
-        <input v-if="scenes.length > 12" v-model="filter" class="field" style="margin-top: 8px" placeholder="Filtrar escenas" aria-label="Filtrar escenas" />
+        <input v-if="scenes.length > 5 || filter" v-model="filter" class="field" style="margin-top: 8px" placeholder="Filtrar escenas" aria-label="Filtrar escenas" />
       </header>
       <div class="scroll">
         <p v-if="error" class="empty">{{ error }}</p>
         <p v-else-if="!scenes.length" class="empty">Aún no hay escenas que puedas ver.</p>
-        <section v-for="(c, i) in chapters" :key="i">
+        <p v-else-if="!groups.length" class="empty">Ninguna escena coincide.</p>
+        <section v-for="group in groups" :key="group.key">
+          <button v-if="group.key" class="group" :disabled="!!filter.trim()" :aria-expanded="!group.folded"
+            :title="group.key === 'unknown' ? 'El estado se comprueba al abrir o descargar las escenas.' : undefined" @click="toggle(group.key)">
+            <Icon n="next" /><span class="grow">{{ group.label }}</span><span v-if="group.news && group.folded" class="badge">{{ group.news }}</span>{{ group.scenes.length }}
+          </button>
+          <div v-if="!group.folded"><div v-for="(c, i) in group.chapters" :key="i">
           <h3 v-if="c.name" class="chap">{{ c.name }}</h3>
-          <button v-for="s in c.scenes" :key="s.id" class="sc" :class="{ on: tab?.scene === s.id, open: state.tabs.some((t) => t.scene === s.id && front(t.id)), new: unread(s.id), over: over === s.id, drag: drag === s.id }" :style="{ '--c': s.meta.color }" :draggable="gm && order === 'manual'"
-            :title="s.title" @click="go(s, $event)" @auxclick.middle="go(s, $event)" v-menu="() => sceneMenu(s)"
+          <button v-for="s in c.scenes" :key="s.id" class="sc" :class="{ on: tab?.scene === s.id, open: state.tabs.some((t) => t.scene === s.id && front(t.id)), new: unread(s.id), over: over === s.id, drag: drag === s.id }" :style="{ '--c': s.meta.color }" :draggable="gm && order === 'manual' && !filter.trim()"
+            :title="s.finished ? s.title + ' · Cerrada' : s.title" @click="go(s, $event)" @auxclick.middle="go(s, $event)" v-menu="() => sceneMenu(s)"
             @dragstart="drag = s.id" @dragend="drag = over = 0" @dragover.prevent="over = s.id" @drop.prevent="drop(s)">
-            <span class="dot" /><span class="grow cut">{{ s.title }}</span>
+            <span v-if="s.finished" role="img" aria-label="Escena cerrada" class="closed"><Icon n="lock" /></span><span v-else class="dot" /><span class="grow cut">{{ s.title }}</span>
             <span v-if="unread(s.id)" class="badge">{{ unread(s.id) }}</span>
             <small v-else>{{ order === 'story' && s.meta.date ? s.meta.date.slice(0, 14) : when(s.last) }}</small>
           </button>
+          </div></div>
         </section>
       </div>
     </template>
     <template v-else><header><h2>Tus partidas</h2></header><div class="scroll"><button v-for="g in state.games" :key="g.id" v-menu="() => gameMenu(g)" class="sc gl" :class="{ new: g.unread }" @click="open({ kind: 'game', game: g.id, title: g.title }, $event.ctrlKey)"><Cover :id="g.id" :image="g.image" :title="g.title" /><span class="grow cut">{{ g.title }}</span><span v-if="g.unread" class="badge">{{ g.unread }}</span></button><p v-if="!state.games.length" class="empty">Aún no participas en ninguna partida.</p></div></template>
   </aside>
 </template>
-<style scoped>.gl { gap: 12px } .gl .cover { width: 36px; height: 46px; border-radius: 7px; font-size: 13px }</style>
+<style scoped>
+.group { display: flex; align-items: center; gap: 7px; color: var(--text); font-weight: 600; width: 100%; padding: 8px; border-radius: 7px; font-size: 13px; margin-top: 5px }
+.group:hover:enabled { background: var(--hover) }
+.group:disabled { opacity: 1 }
+.group svg { width: 14px; height: 14px; color: var(--soft) }
+.group[aria-expanded="true"] svg { transform: rotate(90deg) }
+.closed { color: var(--soft); display: inline-flex; flex: none } .closed svg { width: 14px; height: 14px } .gl { gap: 12px } .gl .cover { width: 36px; height: 46px; border-radius: 7px; font-size: 13px }</style>

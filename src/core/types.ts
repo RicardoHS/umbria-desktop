@@ -31,7 +31,7 @@ export interface Game {
 }
 export interface Scene {
   id: number; game: number; title: string; kind: string; pos: number; desc: string
-  meta: SceneMeta; canEdit: boolean; unread?: number; first?: number; last?: number; count?: number
+  meta: SceneMeta; canEdit: boolean; finished?: boolean; unread?: number; first?: number; last?: number; count?: number
 }
 export interface Msg {
   id: number; texto: string; notas: string; footnotes: string; fecha: number; leido: boolean; gm_only: boolean
@@ -41,10 +41,10 @@ export interface Msg {
   permisos: { borrar: boolean; editar: boolean }; permalink: string
 }
 export interface PageData {
-  scene: number; game: number; title: string; gameTitle: string; page: number; pages: number; total: number
+  scene: number; game: number; title: string; gameTitle: string; perPage?: number; page: number; pages: number; total: number
   canWrite: boolean; canManage: boolean; finished: boolean; target: number; messages: Msg[]; cached: boolean
   /** Cuándo se copió esta página. */
   ts: number
 }
 export interface Draft { key: string; game: number; scene: number; msg: number; title: string; data: any; updated: number }
-export interface Hit { id: number; scene: number; game: number; sceneTitle: string; gameTitle: string; author: string; ts: number; snippet: string; /** Retrato de quien habla. */ face: string }
+export interface Hit { id: number; scene: number; game: number; sceneTitle: string; gameTitle: string; author: string; ts: number; snippet: string; similar?: boolean; /** Retrato de quien habla. */ face: string }

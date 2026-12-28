@@ -3,7 +3,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { act, api } from '../lib/api'
 import { abs } from '../lib/sanitize'
 import { toast } from '../lib/store'
-import { fuzzy } from '../lib/util'
+import { look } from '../lib/look'
+import { rankBy } from '../lib/util'
 import Icon from './Icon.vue'
 import PlayModal from './PlayModal.vue'
 
@@ -21,7 +22,7 @@ watch(library, async (v) => {
   } catch (e: any) { error.value = e.message }
 }, { immediate: true })
 const key = (x: any) => `${library.value ? 'b' : 'p'}${x.id}`
-const shown = computed(() => (rows.value ?? []).filter((x) => !q.value || fuzzy(q.value, x.nombre_simple ?? x.nombre)))
+const shown = computed(() => rankBy(rows.value ?? [], q.value, x => x.nombre_simple ?? x.nombre, undefined, undefined, look.scene.approximate))
 const toggle = (x: any) => { const k = key(x); picked.has(k) ? picked.delete(k) : picked.set(k, { id: x.id, name: x.nombre_simple ?? x.nombre, npc: x.tipo === 'pnj', library: library.value, count: 1, min: x.vida_min || 0, max: x.vida_max || 0 }) }
 async function save() {
   busy.value = true; error.value = ''

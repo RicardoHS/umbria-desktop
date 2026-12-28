@@ -1,4 +1,5 @@
 import { readMeta, stripMeta } from './meta'
+import { flag } from './scene-status'
 import type { Scene } from './types'
 
 const NAMED: Record<string, string> = {
@@ -42,6 +43,10 @@ export function parseScenes(html: string, game: number): Scene[] {
     const title = plain(/<a\s+href="\/partidas\/escena\/[^>]*>([\s\S]*?)<\/a>/.exec(chunk)?.[1] ?? '')
     const raw = /<div class="scene__description">([\s\S]*)/.exec(chunk)?.[1] ?? ''
     const desc = untilClose(raw).trim().replace(/&(l|r)brace;/g, (_, c) => (c === 'l' ? '{' : '}'))
-    return { id, game, title, kind, pos, desc: stripMeta(desc), meta: readMeta(desc), canEdit: chunk.includes(`data-scene="${id}"`) }
+    // El texto libre de la descripción puede mencionar una escena cerrada.
+    const tag = chunk.slice(0, chunk.indexOf('>'))
+    const finished = flag(/\bdata-(?:finalizada|finished|closed)="([^"]+)"/i.exec(tag)?.[1]) ??
+      (/\bscene--?(?:finished|closed|finalizada)\b/i.test(tag) ? true : undefined)
+    return { id, game, title, kind, pos, finished, desc: stripMeta(desc), meta: readMeta(desc), canEdit: chunk.includes(`data-scene="${id}"`) }
   }).filter((s) => s.id > 0)
 }

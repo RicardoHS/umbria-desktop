@@ -25,12 +25,15 @@ function reset() {
   Object.assign(state, { side: true, panel: true, sideWidth: 256, asideWidth: 340 })
   saveLayout()
 }
-const panels = [['sideWidth', 'Ancho de la lista de escenas', 190, 460], ['asideWidth', 'Ancho de fichas y notas', 260, 480]] as const
+const panels = [['sideWidth', 'Ancho de la lista de escenas', 190, 460], ['asideWidth', 'Ancho del panel derecho', 260, 480]] as const
 const faces = [['s', 'Pequeños'], ['m', 'Medianos'], ['l', 'Grandes']] as const
-const readOptions = new Set(['readers', 'widthGrip', 'dates'])
+const readOptions = new Set(['readers', 'widthGrip', 'dates', 'postNumber', 'gameNumber'])
 
 const modes = [['detail', 'Detallado'], ['compact', 'Compacto'], ['off', 'Oculto']] as const
 const options = [
+  ['autoIndex', 'Indexar la partida al abrirla', 'Descarga en segundo plano los mensajes de todas las escenas visibles y recupera el marcador de lectura.'],
+  ['groupScenes', 'Separar escenas abiertas y cerradas', 'Puedes plegar cada grupo en la lista de escenas de la partida.'],
+  ['approximate', 'Búsqueda aproximada', 'Admite erratas en títulos y mensajes. Usa comillas para una frase exacta.'],
   ['mapPreview', 'Vista previa al señalar', 'Muestra un extracto si el mensaje ya está cargado.'],
   ['mapColors', 'Distinguir autores por color', ''],
   ['navigation', 'Barra de navegación y punto de lectura', 'Permite volver tras un salto y guardar dónde te quedaste.'],
@@ -38,6 +41,8 @@ const options = [
   ['shortcuts', 'Atajo para ir a un mensaje o página', `${mod} G mientras lees, fuera del editor.`],
   ['autoLoad', 'Cargar páginas al desplazarme', 'Si lo desactivas, podrás pedir las páginas con los botones del hilo.'],
   ['dates', 'Separar los mensajes por día', ''],
+  ['postNumber', 'Número del mensaje en la escena', ''],
+  ['gameNumber', 'Número del mensaje en la partida', 'Se ordenan por fecha. Con una copia incompleta, ≥ indica el mínimo conocido.'],
   ['readers', 'Retratos de los destinatarios', ''],
   ['widthGrip', 'Arrastrar el margen para cambiar el ancho', ''],
 ] as const
@@ -60,7 +65,7 @@ const disabled = (key: string) => key.startsWith('map') ? scene.minimap === 'off
         <div v-if="scene.dates" class="divider">14 de octubre</div>
         <div class="sample-message" :class="{ grip: scene.widthGrip }">
           <div class="actor">EL</div>
-          <div><strong>Elia</strong><span v-if="scene.readers" class="heads"><b>R</b><b>A</b></span>
+          <div><strong>Elia</strong> <small v-if="scene.postNumber" class="soft">#32</small> <small v-if="scene.gameNumber" class="soft">Partida 217</small><span v-if="scene.readers" class="heads"><b>R</b><b>A</b></span>
             <p :style="{ lineHeight: scene.lineHeight }">Al cruzar el puente, la luz del faro se apagó. Alguien nos esperaba en la orilla.</p></div>
         </div>
         <div v-if="scene.navigation" class="sample-nav">Mensaje 32 / 96<span /><Icon n="mark" /><Icon n="down" /></div>
@@ -102,7 +107,7 @@ const disabled = (key: string) => key.startsWith('map') ? scene.minimap === 'off
       <label v-if="section === 'Mensajes'" class="option"><span>Interlineado del mensaje</span>
         <span class="row"><input type="range" min="1.25" max="2.1" step="0.05" :value="scene.lineHeight" @input="setLook({ scene: { lineHeight: Number(($event.target as HTMLInputElement).value) } })" /><output>{{ scene.lineHeight.toLocaleString('es', { minimumFractionDigits: 2 }) }}</output></span>
       </label>
-      <label v-for="[key, label, note] in options" v-show="section === (readOptions.has(key) ? 'Mensajes' : 'Minimapa y saltos')" :key="key" class="option" :class="{ inactive: disabled(key) }">
+      <label v-for="[key, label, note] in options" v-show="section === (['approximate', 'groupScenes', 'autoIndex'].includes(key) ? 'Interfaz' : readOptions.has(key) ? 'Mensajes' : 'Minimapa y saltos')" :key="key" class="option" :class="{ inactive: disabled(key) }">
         <span>{{ label }}<small v-if="note">{{ note }}</small></span>
         <input type="checkbox" :aria-label="label" :disabled="disabled(key)" :checked="scene[key]" @change="setLook({ scene: { [key]: !scene[key] } })" />
       </label>

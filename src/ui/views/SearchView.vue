@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import type { Hit } from '../../core/types'
 import Face from '../components/Face.vue'
 import Icon from '../components/Icon.vue'
+import { look } from '../lib/look'
 import { api } from '../lib/api'
 import { useIndexing } from '../lib/indexing'
 import { copy, placeItems } from '../lib/menus'
@@ -13,24 +14,35 @@ import { debounce, when } from '../lib/util'
 const p = defineProps<{ tab: Tab; active: boolean }>()
 const who = /^author:(.+)$/.exec(String(p.tab.ref ?? ''))?.[1] ?? ''
 const q = ref(p.tab.q ?? ''), game = ref(p.tab.game ?? 0), scene = ref(p.tab.scene ?? 0), author = ref(who), from = ref(''), to = ref(''), order = ref<'rank' | 'new' | 'old'>('rank'), hits = ref<Hit[]>([]), ms = ref(0), authors = ref<string[]>([]), scenes = ref<{ id: number; title: string }[]>([]), input = ref<HTMLInputElement>(), done = ref(false), more = ref(false), total = ref(0)
-const args = (offset = 0) => ({ q: q.value, game: game.value || undefined, scene: scene.value || undefined, author: author.value || undefined, from: from.value ? Date.parse(from.value) : undefined, to: to.value ? Date.parse(to.value) + 86_399_999 : undefined, order: order.value, offset, limit: 60 })
+const args = (offset = 0) => ({ q: q.value, approximate: look.scene.approximate, game: game.value || undefined, scene: scene.value || undefined, author: author.value || undefined, from: from.value ? Date.parse(from.value) : undefined, to: to.value ? Date.parse(to.value) + 86_399_999 : undefined, order: order.value, offset, limit: 60 })
 // Con un personaje, una escena o una fecha elegidos no hace falta escribir nada: se listan todos sus mensajes.
 const ready = computed(() => q.value.trim().length > 1 || !!author.value || !!scene.value || !!from.value || !!to.value)
 let n = 0
 const run = debounce(async () => {
-  const k = ++n
+  const k = n
   p.tab.q = q.value
   if (!ready.value) { hits.value = []; done.value = false; return }
   const r = await attempt(api.search(args()))
   if (k !== n || !r) return
   hits.value = r.hits; ms.value = r.ms; done.value = true; more.value = r.hits.length === 60
 }, 60)
-watch([q, game, scene, author, from, to, order], run)
+const pending = ref(false)
+watch([q, game, scene, author, from, to, order, () => look.scene.approximate], () => {
+  n++; pending.value = false; done.value = more.value = false; hits.value = []; run()
+})
 const lists = async (g: number) => { authors.value = await api.authors(g || undefined); scenes.value = g ? await api.localScenes(g) : [] }
 watch(game, (g) => { author.value = ''; scene.value = 0; lists(g) })
 watch(() => p.active, (a) => { if (a && state.active === p.tab.id) setTimeout(() => input.value?.focus()) })
 onMounted(async () => { lists(game.value); input.value?.focus(); total.value = (await api.stats())!.messages; if (ready.value) run() })
-const next = async () => { const r = await api.search(args(hits.value.length)); hits.value.push(...r.hits); more.value = r.hits.length === 60 }
+const next = async () => {
+  if (pending.value) return
+  pending.value = true
+  const k = n
+  const r = await attempt(api.search(args(hits.value.length)))
+  if (k !== n) return
+  pending.value = false
+  if (r) { hits.value.push(...r.hits); more.value = r.hits.length === 60 }
+}
 const parts = (s: string) => s.split(/(\x01[^\x02]*\x02)/).map((t) => ({ hit: t.startsWith('\x01'), t: t.replace(/[\x01\x02]/g, '') }))
 const place = (h: Hit) => ({ kind: 'scene' as const, scene: h.scene, game: h.game, title: h.sceneTitle, message: h.id })
 const go = (h: Hit, e: MouseEvent) => (e.shiftKey ? openAside(place(h)) : open(place(h), e.ctrlKey || e.metaKey))
@@ -54,8 +66,8 @@ watch(busy, async (running) => {
     </div>
     <p v-if="done && hits.length" class="hint" aria-live="polite">{{ hits.length }}{{ more ? ' o más' : '' }} {{ hits.length === 1 ? 'resultado' : 'resultados' }} en {{ ms < 1 ? 'menos de 1' : Math.round(ms) }} ms</p>
     <div v-if="hits.length" class="hits"><button v-for="h in hits" :key="h.id" v-menu="() => [...placeItems(place(h)), '-', { t: 'Copiar enlace al mensaje', i: 'link', run: () => copy(`${SITE}/partidas/mensaje/${h.id}`) }, { t: `Solo lo que dice ${h.author}`, i: 'user', run: () => { author = h.author } }]" @click="go(h, $event)" @auxclick.middle="open(place(h), true)">
-      <Face :src="h.face" :name="h.author" /><span class="grow"><span class="row"><strong class="cut">{{ h.author }}</strong><span class="soft cut grow">{{ h.sceneTitle }}{{ game ? '' : ` · ${h.gameTitle}` }}</span><span class="soft">{{ when(h.ts) }}</span></span><span class="prose small"><template v-for="(x, i) in parts(h.snippet)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span></span></button></div>
-    <button v-if="more" class="btn" style="margin-top: 12px" @click="next">Ver más</button>
+      <Face :src="h.face" :name="h.author" /><span class="grow"><span class="row"><strong class="cut">{{ h.author }}</strong><small v-if="h.similar" class="chip">Similar</small><span class="soft cut grow">{{ h.sceneTitle }}{{ game ? '' : ` · ${h.gameTitle}` }}</span><span class="soft">{{ when(h.ts) }}</span></span><span class="prose small"><template v-for="(x, i) in parts(h.snippet)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span></span></button></div>
+    <button v-if="more" class="btn" style="margin-top: 12px" @click="next" :disabled="pending">Ver más</button>
     <p v-if="status" role="status" class="hint">{{ status }} <button v-if="failed.length && !busy" class="btn quiet" @click="download(true)">Reintentar solo las fallidas</button></p>
     <div v-if="!hits.length" class="empty"><h2>{{ done ? 'Sin resultados en este equipo' : 'Buscador' }}</h2>{{ total }} mensajes guardados. Se busca solo en lo que ya se ha descargado.<br /><button class="btn" :disabled="busy || (!game && !state.games.length)" @click="download()">{{ busy ? 'Descargando…' : game ? 'Descargar esta partida entera' : 'Descargar todas mis partidas' }}</button></div>
   </div></div>

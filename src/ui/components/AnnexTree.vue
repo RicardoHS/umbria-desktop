@@ -3,7 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { act, api } from '../lib/api'
 import { folders, rootId, rows, TYPES, type Node } from '../lib/play-annex'
 import { attempt, toast, useCached } from '../lib/store'
-import { fold } from '../lib/util'
+import { look } from '../lib/look'
+import { fuzzy } from '../lib/util'
 import AnnexFolder from './AnnexFolder.vue'
 import AnnexItem from './AnnexItem.vue'
 import Icon from './Icon.vue'
@@ -14,7 +15,7 @@ const root = ref(0), error = ref(''), q = ref(''), opened = ref(new Set<number>(
 const index = useCached(() => (root.value ? `/info/ppal/${root.value}?vista=indice` : null), 60_000), meta = useCached(() => (root.value ? `/info/ppal/${root.value}?vista=lista` : null), 3_600_000), top = computed<any[]>(() => index.data.value?.carpetas ?? [])
 // El árbol viene sin saber quién mira: eso está en la otra lectura, que cambia muy poco.
 const gm = computed(() => !!meta.data.value?.director), people = computed(() => meta.data.value?.personajes ?? []), dest = computed(() => folders(top.value))
-const list = computed(() => rows(top.value, opened.value, q.value.trim() ? (t) => fold(t).includes(fold(q.value.trim())) : undefined))
+const list = computed(() => rows(top.value, opened.value, q.value.trim() ? (t) => !!fuzzy(q.value, t, look.scene.approximate) : undefined))
 const cur = computed(() => (sel.value ? rows(top.value, new Set(), () => true).find((x) => x.kind === sel.value!.kind && x.id === sel.value!.id) ?? null : null))
 const can = (n: Node | null) => !!(n && (n.kind === 'item' ? n.parent : n.data)?.puede_editar)
 async function start() {

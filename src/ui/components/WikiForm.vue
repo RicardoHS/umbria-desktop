@@ -6,12 +6,12 @@ import { attempt, state, toast } from '../lib/store'
 import Icon from './Icon.vue'
 
 /** Apuntar algo de la partida, de cero o a partir de un mensaje. Si ya hay una entrada con ese nombre, se amplía en vez de repetirla. */
-const p = defineProps<{ game: number; id?: string; name?: string; quote?: string; from?: { scene: number; msg: number; who: string } }>()
-const e = reactive<Partial<Entry>>({ game: p.game, kind: 'pista', name: p.name ?? '', aliases: [], text: '', refs: [] }), all = ref<Entry[]>([]), names = ref(''), into = ref(''), busy = ref(false)
+const p = defineProps<{ game: number; id?: string; kind?: 'pj' | 'pnj'; char?: number; name?: string; quote?: string; from?: { scene: number; msg: number; who: string } }>()
+const e = reactive<Partial<Entry>>({ game: p.game, kind: p.kind ?? 'pista', char: p.char, name: p.name ?? '', aliases: [], text: '', refs: [] }), all = ref<Entry[]>([]), names = ref(''), into = ref(''), busy = ref(false)
 const link = (): Ref[] => (p.from ? [{ scene: p.from.scene, msg: p.from.msg, who: p.from.who, quote: p.quote }] : [])
 onMounted(async () => {
   all.value = await api.wiki(p.game)
-  const old = p.id && all.value.find((x) => x.id === p.id)
+  const old = all.value.find(x => p.id ? x.id === p.id : p.char && x.char === p.char)
   if (old) { Object.assign(e, old); names.value = old.aliases.join(', ') }
   else if (p.quote && p.quote.length > 60) e.text = `«${p.quote}»`
 })

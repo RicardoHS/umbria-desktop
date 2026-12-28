@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, watch, type Component } from 'vue'
+import WindowButtons from './components/WindowButtons.vue'
+import { mac } from './lib/util'
 import Icon from './components/Icon.vue'
 import Lightbox from './components/Lightbox.vue'
 import Menu from './components/Menu.vue'
@@ -15,9 +17,9 @@ import TabBar from './components/TabBar.vue'
 import WikiCard from './components/WikiCard.vue'
 import WikiForm from './components/WikiForm.vue'
 import { api, on, shell } from './lib/api'
-import { stepZoom } from './lib/look'
+import { look, stepZoom } from './lib/look'
 import { webUrl } from './lib/weburl'
-import { activate, boot, close, follow, front, moveTab, open, openAside, paneTabs, reopen, saveLayout, split, state, step, tab, unsplit, type Kind } from './lib/store'
+import { activate, boot, close, follow, front, moveTab, open, openAside, paneTabs, refreshApp, reopen, saveLayout, split, state, step, tab, toast, unsplit, type Kind } from './lib/store'
 import HomeView from './views/HomeView.vue'
 import LoginView from './views/LoginView.vue'
 import LockView from './views/LockView.vue'
@@ -63,6 +65,11 @@ const side = computed(() => (narrow.value ? peek.value : state.side))
 const toggleSide = () => { if (narrow.value) peek.value = !peek.value; else { state.side = !state.side; saveLayout() } }
 
 function key(e: KeyboardEvent) {
+  if (!e.altKey && !e.shiftKey && (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r'))) {
+    e.preventDefault()
+    if (!e.repeat) refreshApp()
+    return
+  }
   if (!state.user) return
   const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase()
   const go = (f: () => void) => { e.preventDefault(); f() }
@@ -94,18 +101,29 @@ addEventListener('click', link); addEventListener('auxclick', (e) => { if (e.but
 // Con el foco en una página incrustada, los atajos llegan desde el proceso principal.
 on('key', (k) => { dispatchEvent(new KeyboardEvent('keydown', { ...k, bubbles: true, cancelable: true })) })
 
+// Solo la partida en primer plano, incluso si se llega directamente por una escena.
+watch(() => state.ready && state.user && look.scene.autoIndex && !state.offline &&
+  (tab.value?.kind === 'game' || tab.value?.kind === 'scene') ? tab.value.game : undefined,
+  (game, _, cleanup) => {
+    if (!game) return
+    const id = setTimeout(() => api.indexGame(game, false, true).catch(() => { if (tab.value?.game === game) toast('No se pudo iniciar el índice. Puedes reintentarlo desde Inicio de la partida.', true) }), 650)
+    cleanup(() => clearTimeout(id))
+  })
+
 const locked = ref<{ mode: string; fault: string } | null>(null)
 const slow = ref(false)
-onMounted(async () => { const t = setTimeout(() => { slow.value = true }, 2500), v = await shell('vault'); clearTimeout(t); slow.value = false; if (v.locked) { locked.value = v; return } addEventListener('keydown', key); await boot(); seen.value = [state.active] })
+addEventListener('keydown', key)
+onMounted(async () => { const t = setTimeout(() => { slow.value = true }, 2500), v = await shell('vault'); clearTimeout(t); slow.value = false; if (v.locked) { locked.value = v; return } await boot(); seen.value = [state.active] })
 </script>
 <template>
+  <WindowButtons v-if="!state.ready || !state.user || locked" standalone />
   <p v-if="slow" class="empty" style="padding-top: 30vh">Esperando a que tu sistema deje abrir los datos guardados. Mira si te pide desbloquear el llavero.</p>
   <LockView v-else-if="locked" :fault="locked.fault" />
   <template v-else-if="state.ready">
     <LoginView v-if="!state.user" />
     <div v-else class="app" :class="{ noside: !state.side }" :style="{ '--sw': `${state.sideWidth}px` }">
       <Rail />
-      <header class="topbar">
+      <header class="topbar" :class="{ custom: !mac }">
         <button class="ico" :class="{ on: side }" title="Escenas de la partida (Ctrl B)" aria-label="Escenas de la partida" @click="toggleSide"><Icon n="side" /></button>
         <button class="ico" title="Atrás (Alt ←)" aria-label="Atrás" :disabled="!past.length" @click="back"><Icon n="back" /></button><button class="ico" title="Adelante (Alt →)" aria-label="Adelante" :disabled="!future.length" @click="forth"><Icon n="next" /></button>
         <span class="gap" /><SearchBar /><span class="gap" />
@@ -113,6 +131,7 @@ onMounted(async () => { const t = setTimeout(() => { slow.value = true }, 2500),
         <ReadControls />
         <button class="ico" :class="{ on: split }" :title="split ? 'Juntar los dos lados (Ctrl \\)' : 'Partir la ventana en dos (Ctrl \\)'" :aria-label="split ? 'Juntar los dos lados' : 'Partir la ventana en dos'" :aria-pressed="split" @click="toggleSplit"><Icon n="split" /></button>
         <button class="ico" title="Abrir esta página en el navegador" aria-label="Abrir esta página en el navegador" @click="shell('external', webUrl(tab))"><Icon n="out" /></button>
+        <WindowButtons />
       </header>
       <Side v-if="side" :class="{ over: narrow }" /><div v-if="side && !narrow" class="split side-grip" role="separator" aria-orientation="vertical" title="Arrastra para cambiar el ancho" @pointerdown.prevent="pull($event, (x) => { state.sideWidth = Math.max(190, Math.min(460, x - 68)) })" @dblclick="state.sideWidth = 256; saveLayout()" />
       <main class="main">

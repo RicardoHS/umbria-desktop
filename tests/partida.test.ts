@@ -1,0 +1,141 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { Backend } from '../src/core/backend'
+import { parseScenes } from '../src/core/html'
+import { canPost, finished } from '../src/core/scene-status'
+import { fuzzy, rankBy } from '../src/core/search'
+import { characterEntries, cleanEntry } from '../src/core/wiki'
+import type { Msg } from '../src/core/types'
+import { byStatus } from '../src/ui/lib/timeline'
+import { FakeUmbria, memorySql } from './helpers'
+
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+const local = () => new Backend(memorySql(), new FakeUmbria().transport, () => {})
+const msg = (id: number, texto: string, fecha = id, nombre = 'Lía') =>
+  ({ id, texto, fecha, emisor: { nombre, url: '' } }) as Msg
+const put = (b: Backend, scene: number, rows: Msg[], game = 1, extra = {}) => b.db.putPage(scene, game, 1, {
+  pages: 1, messages: rows.length, escena: { title: 'Escena ' + scene }, partida: { id: game, title: 'P' }, ...extra,
+}, rows)
+
+it('clasifica las escenas por el estado explícito y recuerda los cierres al refrescar la lista', () => {
+  const b = local()
+  const html = ['data-finalizada="0"', 'data-finalizada="1"', ''].map((flag, i) =>
+    '<div class="scene scene-type-j" data-id="' + (i + 1) + '" ' + flag + '><h2><a href="/partidas/escena/1/">E</a></h2><div class="scene__description"><div class="scene-closed">Cerrada</div></div></div>').join('')
+  const scenes = parseScenes(html, 1)
+  b.db.putScenes(1, scenes)
+  expect(byStatus(b.db.scenes(1)).map(g => g.scenes.map(s => s.id))).toEqual([[1], [2], [3]])
+  put(b, 3, [], 1, { escena_finalizada: '1' })
+  b.db.putScenes(1, scenes)
+  expect(b.cachedPage(3)?.finished).toBe(true)
+  expect(b.localScenes(1)[2].finished).toBe(true)
+  put(b, 3, [], 1, { escena_finalizada: '0' })
+  expect(b.cachedPage(3)?.finished).toBe(false)
+  expect(finished({ escena: { finalizada: 'false' } })).toBe(false)
+  expect(canPost(true, false, false)).toBe(false)
+  expect(canPost(true, true, false)).toBe(true)
+  expect(canPost(true, false, true)).toBe(true)
+})
+
+it('ordena nombres por título, palabras, abreviaturas y errores de teclado', () => {
+  const names = ['Dragno', 'El dragón gris', 'Dragones', 'Dragón del sur', 'Dragón', 'Niebla']
+  expect(rankBy(names, 'dragon', n => n)).toEqual(['Dragón', 'Dragón del sur', 'El dragón gris', 'Dragones', 'Dragno'])
+  expect(fuzzy('edg', names[1])).toBeGreaterThan(0)
+  expect(fuzzy('gris drgaón', names[1])).toBeGreaterThan(0)
+  expect(fuzzy('dragno', names[4], false)).toBe(0)
+  expect(fuzzy('sol', 'sal')).toBe(0)
+})
+
+it('prioriza frase, palabras y prefijo antes de ampliar el vocabulario, sin duplicados al paginar', () => {
+  const b = local()
+  put(b, 7, [msg(1, 'Dragón taberna'), msg(2, 'Taberna del dragón'), msg(3, 'Dragones tabernas'), msg(4, 'Dragan taberna')])
+  put(b, 8, [msg(5, 'Dragón taberna')], 2)
+  const search = (q: string, extra = {}) => b.search({ q, game: 1, ...extra }).hits
+  const hits = search('dragon taberna')
+  expect(hits.map(h => h.id)).toEqual([1, 2, 3, 4])
+  expect(hits.map(h => h.similar)).toEqual([false, false, false, true])
+  expect(search('dragon taberna', { offset: 2, limit: 2 })).toEqual(hits.slice(2))
+  expect(search('dragon taberna', { offset: 1, limit: 2 })).toEqual(hits.slice(1, 3))
+  expect(search('dragno tabrena').map(h => h.id).sort()).toEqual([1, 2])
+  expect(search('dragno tabrena', { order: 'new', from: 1500 }).map(h => h.id)).toEqual([2])
+  expect(search('"dragno" tabrena')).toHaveLength(0)
+  expect(search('"dragon taberna"').map(h => h.id)).toEqual([1])
+  expect(search('dragno tabrena', { approximate: false })).toHaveLength(0)
+  put(b, 9, [msg(6, 'filibustero')])
+  expect(search('filibustreo').map(h => h.id)).toEqual([6])
+})
+
+it('los números de partida siguen fecha e id sin mezclar partidas y distinguen los huecos', () => {
+  const b = local(), now = Date.now() / 1000
+  b.db.setKv('scenesAt:1', Date.now())
+  put(b, 7, [msg(2, 'A', now - 10), msg(4, 'B', now)])
+  put(b, 8, [msg(1, 'C', now - 800000, 'Alba'), msg(3, 'D', now)])
+  put(b, 9, [msg(5, 'E', now)], 2)
+  expect(b.gamePositions(1, 7)).toEqual({ partial: false, numbers: { 2: 2, 4: 4 } })
+  expect(b.gameOverview(1)).toMatchObject({ total: 4, week: 3, authors: 2 })
+  expect(b.gameOverview(1).latest.map(m => m.id)).toEqual([4, 3, 2, 1])
+  put(b, 8, [msg(1, 'C', now - 800000)], 1, { pages: 2, messages: 2 })
+  expect(b.gamePositions(1, 7)).toEqual({ partial: true, numbers: { 2: 1, 4: 1 } })
+})
+
+it('la indexación automática completa la partida, restaura el primer pendiente y evita descargarla dos veces', async () => {
+  vi.useFakeTimers()
+  const web = new FakeUmbria(), b = new Backend(memorySql(), web.transport, () => {})
+  web.add(28); web.add(17, true)
+  await b.indexGame(1, false, true)
+  await vi.advanceTimersByTimeAsync(12_000)
+  expect(b.gameOverview(1).total).toBe(45)
+  expect(web.unreadFrom).toBe(129)
+  expect(b.indexStatus()[0]).toMatchObject({ done: 1, total: 1, failed: 0 })
+  const before = web.log.slice()
+  await b.indexGame(1, false, true)
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect(web.log).toEqual(before)
+  b.db.sql.run('delete from pages where scene=7 and page=1')
+  await b.indexGame(1, false, true)
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(b.db.missingScenes(1)).toEqual([])
+  expect(web.unreadFrom).toBe(129)
+})
+
+it('la enciclopedia añade PNJ visibles y conserva las notas aunque se use un alias', () => {
+  const notes = cleanEntry({ id: 'm', name: 'Faro', aliases: ['El Guardián'], text: 'Una pista', kind: 'pnj', game: 1 })
+  const entries = characterEntries(1, [notes], { pnjs: [{ id: 8, nombre: 'El Guardian', imagen: 'g' }] },
+    [{ id: 8, nombre: 'El Guardián' }, { id: 9, nombre: 'Lina', tipo: 'PNJ', jugadores: [{}] }, { id: 10, nombre: 'Clara', jugadores: [{}] }])
+  expect(entries.map(e => e.kind)).toEqual(['pnj', 'pnj', 'pj'])
+  expect(entries[0]).toMatchObject({ name: 'Faro', char: 8, text: 'Una pista', image: 'g' })
+  expect(notes.char).toBeUndefined()
+})
+
+it('Música descarta errores guardados y traduce indicadores booleanos, incluso con HTTP 200', async () => {
+  const url = '/musica/api/partida/1/biblioteca'
+  const b = new Backend(memorySql(), async r => r.path === url
+    ? { status: 403, body: JSON.stringify({ error: true, mensaje: 'Biblioteca de dirección' }), headers: {} }
+    : { status: 200, body: JSON.stringify({ error: true }), headers: {} }, () => {})
+  b.db.setKv('get:' + url, { error: true })
+  await expect(b.cached(url)).rejects.toThrow('Biblioteca de dirección')
+  await expect(b.fresh('/musica/api/pista/8')).rejects.toThrow('Esta pista no está disponible')
+  const track = '<span class="umbria-pista" data-pista="8">Niebla · ▶</span>'
+  put(b, 7, [msg(1, track), msg(2, track + '<span data-pista="4">No es pista</span>')])
+  expect(b.sharedMusic(1)).toEqual([{ id: 8, titulo: 'Niebla', scene: 7, msg: 2 }])
+  expect(b.sharedMusic(2)).toEqual([])
+})
+
+it('reabrir restaura el hueco, la pestaña fijada y el lado, incluso si se había cerrado la columna', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('window', { desktop: { on: () => {}, call: async () => ({}) } })
+  const { open, reopen, close, state, paneTabs, pin } = await import('../src/ui/lib/store')
+  const scene = (id: number, pane: 0 | 1) => open({ kind: 'scene', title: String(id), scene: id }, false, pane)
+  const ids = (n: number) => paneTabs(n).map(t => t.scene)
+  scene(1, 0); scene(2, 0); scene(3, 0)
+  close('scene:2'); scene(4, 0); reopen()
+  expect(ids(0)).toEqual([1, 2, 3, 4])
+  expect(state.active).toBe('scene:2')
+  pin('scene:1'); close('scene:1'); reopen()
+  expect(paneTabs(0)[0]).toMatchObject({ scene: 1, pin: true })
+  scene(5, 1); close('scene:5'); reopen()
+  expect(ids(1)).toEqual([5])
+  close('scene:5'); scene(5, 1); reopen()
+  expect(ids(1)).toEqual([5])
+  close('scene:4'); close('scene:3'); close('scene:2'); close('scene:1'); reopen(); reopen()
+  expect(ids(0)).toEqual([1, 2])
+  expect(ids(1)).toEqual([5])
+})

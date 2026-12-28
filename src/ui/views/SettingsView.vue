@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import UpdateSettings from '../components/UpdateSettings.vue'
 import ScenePreferences from '../components/ScenePreferences.vue'
 import SyncSettings from '../components/SyncSettings.vue'
@@ -9,6 +9,15 @@ import { DEFAULT_AI } from '../lib/ai'
 import { attempt, mute, open, state, toast } from '../lib/store'
 import { mod } from '../lib/util'
 
+const props = defineProps<{ tab: { q?: string }; active: boolean }>()
+const updatesSection = ref<HTMLElement>()
+watch(() => props.active && props.tab.q === 'updates', async (show) => {
+  if (!show) return
+  await nextTick()
+  updatesSection.value?.scrollIntoView({ block: 'center' })
+  updatesSection.value?.querySelector('select')?.focus({ preventScroll: true })
+  props.tab.q = undefined
+}, { immediate: true, flush: 'post' })
 const langs = ref<string[]>([]), all = ref<string[]>([]), stats = ref<any>(null), ai = reactive({ ...DEFAULT_AI, key: '' }), wipe = ref(false)
 const background = ref(true), autostart = ref(false), about = ref<any>({}), vault = ref<any>({}), screen = ref(false), alerts = state.alerts
 const pass = reactive({ open: false, old: '', a: '', b: '', busy: false })
@@ -36,12 +45,12 @@ async function setPass(value: string | null) {
   pass.busy = false; pass.old = ''
   if (ok) { Object.assign(pass, { open: false, a: '', b: '' }); vault.value = await shell('vault'); toast(value === null ? 'Contraseña quitada.' : 'Contraseña guardada.') }
 }
-const KEYS: [string, string][] = [[`${mod} P`, 'Ir a una escena o partida, o hacer algo'], [`${mod} ⇧ F`, 'Buscar en todos los textos'], [`${mod} N`, 'Escribir en la escena'], [`${mod} ↵`, 'Enviar'], [`${mod} W`, 'Cerrar pestaña'], [`${mod} ⇧ T`, 'Reabrir pestaña'], ['Ctrl Tab', 'Pestaña siguiente'], [`${mod} 1…9`, 'Ir a esa pestaña'], ['Alt ←  Alt →', 'Pestaña vista antes o después'], [`${mod} B`, 'Mostrar u ocultar escenas'], [`${mod} J`, 'Mostrar u ocultar fichas'], [`${mod} \\`, 'Partir la vista en dos'], [`${mod} +  ${mod} −`, 'Agrandar o reducir todo'], [`${mod} 0`, 'Volver al tamaño automático']]
+const KEYS: [string, string][] = [[`F5 · ${mod} R`, 'Refrescar la aplicación'], [`${mod} P`, 'Ir a una escena o partida, o hacer algo'], [`${mod} ⇧ F`, 'Buscar en todos los textos'], [`${mod} N`, 'Escribir en la escena'], [`${mod} ↵`, 'Enviar'], [`${mod} W`, 'Cerrar pestaña'], [`${mod} ⇧ T`, 'Reabrir pestaña'], ['Ctrl Tab', 'Pestaña siguiente'], [`${mod} 1…9`, 'Ir a esa pestaña'], ['Alt ←  Alt →', 'Pestaña vista antes o después'], [`${mod} B`, 'Mostrar u ocultar escenas'], [`${mod} J`, 'Mostrar u ocultar fichas'], [`${mod} \\`, 'Partir la vista en dos'], [`${mod} +  ${mod} −`, 'Agrandar o reducir todo'], [`${mod} 0`, 'Volver al tamaño automático']]
 </script>
 <template>
   <div class="scroll"><div class="page" style="max-width: 720px"><h1>Ajustes</h1>
     <ScenePreferences />
-    <UpdateSettings :version="about.version" />
+    <div ref="updatesSection"><UpdateSettings :version="about.version" /></div>
 
     <h2>Avisos en el escritorio</h2><div class="list">
       <label class="c"><span class="grow">Mensajes nuevos en mis partidas</span><input v-model="alerts.on" type="checkbox" @change="saveAlerts" /></label>

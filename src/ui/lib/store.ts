@@ -14,9 +14,9 @@ export interface Tab { id: string; kind: Kind; title: string; game?: number; sce
 export const state = reactive({
   ready: false, user: null as null | { id: number; name: string }, games: [] as Game[], drafts: [] as Draft[],
   tabs: [] as Tab[], active: '', /** Pestaña que enseña cada lado. El derecho vacío es una ventana sin partir. */ panes: ['', ''] as [string, string], pane: 0 as 0 | 1, ratio: 0.5, sideWidth: 256, asideWidth: 340, game: 0, offline: '', synced: 0, pm: 0, /** Escenas que esperan una respuesta tuya. */ turns: 0, palette: false, side: true, panel: true,
-  sceneForm: null as null | { game: number; id: number }, newGame: false, report: false, /** Apunte de enciclopedia que se está escribiendo. */ entry: null as null | { game: number; id?: string; name?: string; quote?: string; from?: { scene: number; msg: number; who: string } }, image: '', update: null as null | { state: string; version?: string; percent?: number; message?: string; at?: number; current: string; manualInstall?: boolean }, media: { images: true, embeds: true }, alerts: { ...ALERTS } as Alerts, toasts: [] as { id: number; text: string; bad: boolean }[],
+  sceneForm: null as null | { game: number; id: number }, newGame: false, report: false, /** Apunte de enciclopedia que se está escribiendo. */ entry: null as null | { game: number; id?: string; kind?: 'pj' | 'pnj'; char?: number; name?: string; quote?: string; from?: { scene: number; msg: number; who: string } }, image: '', update: null as null | { state: string; version?: string; percent?: number; message?: string; at?: number; current: string; manualInstall?: boolean }, media: { images: true, embeds: true }, alerts: { ...ALERTS } as Alerts, toasts: [] as { id: number; text: string; bad: boolean }[],
 })
-const closed: Tab[] = []
+const closed: { tab: Tab; index: number; left?: string; right?: string; collapsed: boolean }[] = []
 export const tab = computed(() => state.tabs.find((t) => t.id === state.active))
 export const split = computed(() => !!state.panes[1])
 /** Está a la vista en alguno de los dos lados. */
@@ -55,7 +55,8 @@ export function close(id = state.active) {
   const t = state.tabs.find((x) => x.id === id)
   if (!t) return
   const n = (t.pane ?? 0) as 0 | 1, mates = paneTabs(n), i = mates.indexOf(t), next = mates[i + 1] ?? mates[i - 1]
-  closed.push(t)
+  closed.push({ tab: { ...t }, index: i, left: mates[i - 1]?.id, right: mates[i + 1]?.id, collapsed: split.value && mates.length === 1 })
+  if (closed.length > 50) closed.shift()
   state.tabs = state.tabs.filter((x) => x !== t)
   if (state.panes[n] === id) { state.panes[n] = next?.id ?? ''; if (!next) emptied(n) }
   if (state.active === id) activate(state.panes[state.pane] || state.panes[0])
@@ -94,7 +95,26 @@ export function pin(id: string) {
   state.tabs = [...state.tabs.filter((x) => x.pin), ...state.tabs.filter((x) => !x.pin)]
   save()
 }
-export const reopen = () => { const t = closed.pop(); if (t) open(t, false, t.pane === 1 && split.value ? 1 : 0) }
+export function reopen() {
+  const item = closed.pop()
+  if (!item) return
+  const t = item.tab
+  if (state.tabs.some(x => x.id === t.id)) return activate(t.id)
+  // Si el cierre eliminó una columna, se recupera también su lado.
+  if (!split.value && item.collapsed && !t.pane) {
+    for (const x of state.tabs) x.pane = 1
+    state.panes = ['', state.panes[0]]
+  }
+  const pane = t.pane === 1 && (split.value || item.collapsed) ? 1 : 0
+  const mates = paneTabs(pane)
+  const left = mates.findIndex(x => x.id === item.left), right = mates.findIndex(x => x.id === item.right)
+  const pos = right >= 0 ? right : left >= 0 ? left + 1 : Math.min(item.index, mates.length)
+  const pins = mates.filter(x => x.pin).length
+  const i = t.pin ? Math.min(pos, pins) : Math.max(pos, pins)
+  const at = mates[i] ? state.tabs.indexOf(mates[i]) : mates.length ? state.tabs.indexOf(mates.at(-1)!) + 1 : state.tabs.length
+  state.tabs.splice(at, 0, { ...t, pane })
+  activate(t.id)
+}
 export const canReopen = () => closed.length > 0
 export function activate(id: string) {
   const t = state.tabs.find((x) => x.id === id)
@@ -120,9 +140,37 @@ export function mute(kind: 'games' | 'scenes', id: number) {
 let timer: any
 function save() {
   clearTimeout(timer)
-  timer = setTimeout(() => api.setPref('tabs', { tabs: state.tabs.map(({ message, ...t }) => t), active: state.active, panes: state.panes, pane: state.pane, ratio: state.ratio, sideWidth: state.sideWidth, asideWidth: state.asideWidth, side: state.side, panel: state.panel }).catch(() => {}), 400)
+  timer = setTimeout(() => writeTabs().catch(() => {}), 400)
+}
+function writeTabs() {
+  clearTimeout(timer)
+  return api.setPref('tabs', { tabs: state.tabs.map(({ message, ...t }) => t), active: state.active, panes: state.panes, pane: state.pane, ratio: state.ratio, sideWidth: state.sideWidth, asideWidth: state.asideWidth, side: state.side, panel: state.panel })
 }
 export { save as saveLayout }
+
+const pendingSaves = new Set<() => Promise<void> | void>()
+export function beforeRefresh(save: () => Promise<void> | void) {
+  pendingSaves.add(save)
+  onScopeDispose(() => { pendingSaves.delete(save) })
+}
+let refreshing = false
+export async function refreshApp() {
+  if (refreshing) return
+  refreshing = true
+  try {
+    if (state.ready && state.user) {
+      await Promise.all([...pendingSaves].map(save => save()))
+      await writeTabs()
+      // El proceso principal mantiene las solicitudes aunque se recargue la interfaz.
+      api.refreshNews().catch(() => {})
+      if (tab.value?.game) api.scenes(tab.value.game, true).catch(() => {})
+    }
+    location.reload()
+  } catch (e: any) {
+    refreshing = false
+    toast(e.message || 'No se pudo guardar antes de recargar.', true)
+  }
+}
 
 /** Abre dentro de la aplicación cualquier dirección de la web: en su vista propia o, si no la tiene, incrustada. */
 export async function openUrl(href: string, title = '', how: 'here' | 'back' | 'aside' = 'here') {

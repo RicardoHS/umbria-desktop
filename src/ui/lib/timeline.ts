@@ -1,6 +1,13 @@
 import type { Scene } from '../../core/types'
 
 export type Order = 'manual' | 'story' | 'activity'
+export function byStatus(scenes: Scene[]) {
+  return [
+    { key: 'open', label: 'Abiertas', scenes: scenes.filter(s => s.finished === false) },
+    { key: 'closed', label: 'Cerradas', scenes: scenes.filter(s => s.finished === true) },
+    { key: 'unknown', label: 'Sin confirmar', scenes: scenes.filter(s => s.finished === undefined) },
+  ]
+}
 export interface Chapter { name: string; scenes: Scene[] }
 
 /**

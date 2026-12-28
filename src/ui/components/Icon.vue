@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{ n: string }>()
 const P: Record<string, string> = {
+  minimize: 'M4 13h16', maximize: 'M4 4h16v16H4z', restore: 'M8 8V4h12v12h-4M4 8h12v12H4z',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', mail: 'M3 6h18v12H3zM3 7l9 7 9-7', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5', forum: 'M4 5h16v11H10l-5 4v-4H4z',
   chat: 'M4 4h12v9H8l-4 3zM9 16h7l4 3V8', compass: 'M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z', book: 'M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2zM5 18a2 2 0 012-2h12', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', edit: 'M4 20h4L19 9l-4-4L4 16z', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',

@@ -4,9 +4,9 @@ import type { Hit, Msg } from '../../core/types'
 import { api, shell } from '../lib/api'
 import { popup } from '../lib/menu'
 import { gameMenu, sceneMenu } from '../lib/menus'
-import { attempt, open, openAside, openUrl, reopen, saveLayout, state, tab, toast, unread, unsplit, split, type Tab } from '../lib/store'
-import { stepZoom } from '../lib/look'
-import { debounce, fuzzy, mod, when } from '../lib/util'
+import { attempt, open, openAside, openUrl, refreshApp, reopen, saveLayout, state, tab, toast, unread, unsplit, split, type Tab } from '../lib/store'
+import { look, stepZoom } from '../lib/look'
+import { debounce, rankBy, mod, when } from '../lib/util'
 import { WEB } from '../lib/web'
 import Cover from './Cover.vue'
 import Face from './Face.vue'
@@ -31,6 +31,7 @@ const actions = computed<Item[]>(() => [
   ] : []),
   { t: 'Inicio', i: 'home', run: go('home', 'Inicio') }, { t: 'Mensajes privados', i: 'mail', run: go('inbox', 'Mensajes') }, { t: 'Foro', i: 'forum', run: go('forum', 'Foro') },
   { t: 'Buscar partida para jugar', i: 'compass', run: go('finder', 'Buscar partida') }, { t: 'Nueva partida', i: 'plus', run: () => { state.newGame = true } },
+  { t: 'Refrescar la aplicación', i: 'clock', k: `F5 · ${mod} R`, run: refreshApp },
   { t: 'Comprobar novedades ahora', i: 'clock', run: () => { attempt(api.refreshNews().then(() => toast('Todo al día.'))) } }, { t: 'Reabrir la última pestaña cerrada', i: 'back', k: `${mod} ⇧ T`, run: reopen },
   { t: split.value ? 'Juntar los dos lados' : 'Partir la ventana en dos', i: 'split', k: `${mod} \\`, run: () => (split.value ? unsplit() : tab.value && openAside({ kind: 'home', title: 'Inicio' })) },
   { t: 'Agrandar la aplicación', i: 'plus', k: `${mod} +`, run: () => stepZoom(1) }, { t: 'Reducir la aplicación', i: 'text', k: `${mod} −`, run: () => stepZoom(-1) },
@@ -40,7 +41,10 @@ const actions = computed<Item[]>(() => [
   ...WEB.flatMap((g) => g.l).map((x) => ({ t: x.t, s: x.d, i: 'grid', run: () => { openUrl(x.u, x.t) } })),
 ])
 const games = computed<Item[]>(() => state.games.map((g) => ({ t: g.title, s: 'Partida', i: 'book', w: 40, place: { kind: 'game', game: g.id, title: g.title } })))
-const rank = (l: Item[]) => l.map((x) => ({ x, n: Math.max(fuzzy(text.value, x.t), x.s ? fuzzy(text.value, `${x.s} ${x.t}`) * 0.7 : 0) })).filter((r) => r.n > 0).sort((a, b) => b.n + (b.x.w ?? 0) - a.n - (a.x.w ?? 0)).map((r) => r.x)
+const rank = (l: Item[]) => rankBy(l, text.value, x => x.t, x => x.s ?? '', x =>
+  (x.w ? 10 : 0) + (x.place?.game && x.place.game === state.game ? 6 : 0) +
+  (x.place?.scene && state.tabs.some(t => t.scene === x.place!.scene) ? 4 : 0), look.scene.approximate)
+const places = computed(() => [...games.value, ...scenes.value].filter(x => !here.value || !state.game || x.place?.game === state.game))
 const recent = computed<Item[]>(() => [...state.tabs].filter((t) => t.id !== state.active).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 5).map((t) => ({ t: t.title, s: 'Abierta', i: 'back', place: t })))
 const groups = computed(() => {
   const g: { t: string; l: Item[] }[] = []
@@ -48,19 +52,23 @@ const groups = computed(() => {
     if (!only.value) g.push({ t: 'Con mensajes nuevos', l: scenes.value.filter((s) => s.w).slice(0, 6) }, { t: 'Pestañas abiertas', l: recent.value }, { t: 'Partidas', l: games.value.slice(0, 8) })
     g.push({ t: 'Acciones', l: actions.value.slice(0, only.value ? 60 : 8) })
   } else {
-    if (!only.value) g.push({ t: 'Ir a', l: rank([...games.value, ...scenes.value]).slice(0, 7) }, { t: 'En los mensajes', l: hits.value.map((h) => ({ t: h.author, s: h.sceneTitle, i: 'quote', hit: h, place: { kind: 'scene', scene: h.scene, game: h.game, title: h.sceneTitle, message: h.id } })) })
+    if (!only.value) g.push({ t: 'Ir a', l: rank(places.value).slice(0, 7) }, { t: 'En los mensajes', l: hits.value.map((h) => ({ t: h.author, s: h.sceneTitle, i: 'quote', hit: h, place: { kind: 'scene', scene: h.scene, game: h.game, title: h.sceneTitle, message: h.id } })) })
     g.push({ t: 'Acciones', l: rank(actions.value).slice(0, only.value ? 40 : 5) })
   }
   return g.filter((x) => x.l.length)
 })
 const flat = computed(() => groups.value.flatMap((g) => g.l)), at = computed(() => flat.value[sel.value])
 let turn = 0
-const find = debounce(async () => { const n = ++turn, r = only.value || text.value.length < 2 ? null : await api.search({ q: text.value, game: here.value ? state.game || undefined : undefined, limit: 30 }).catch(() => null); if (n === turn) { hits.value = r?.hits.slice(0, 29) ?? []; more.value = (r?.hits.length ?? 0) > 29 } }, 70)
-watch([q, here], () => { sel.value = 0; find() })
+const find = debounce(async () => { const n = turn, r = only.value || text.value.length < 2 ? null : await api.search({ q: text.value, approximate: look.scene.approximate, game: here.value ? state.game || undefined : undefined, limit: 30 }).catch(() => null); if (n === turn) { hits.value = r?.hits.slice(0, 29) ?? []; more.value = (r?.hits.length ?? 0) > 29 } }, 70)
+watch([q, here, () => state.game, () => look.scene.approximate], () => {
+  turn++; sel.value = 0; hits.value = []; more.value = false; view.value = null
+  if (state.palette) find()
+})
 watch(() => state.palette, async (v) => {
-  if (!v) return void input.value?.blur()
+  if (!v) { turn++; find.cancel(); input.value?.blur(); return }
+  find()
   await nextTick(); input.value?.focus(); input.value?.select()
-  scenes.value = (await api.allScenes()).map((s: any) => ({ t: s.title, s: s.gameTitle, i: 'edit', w: unread(s.id) ? 60 : 0, place: { kind: 'scene', scene: s.id, game: s.game, title: s.title } }))
+  scenes.value = (await api.allScenes()).map((s: any) => ({ t: s.title, s: s.gameTitle + (s.finished ? ' · Cerrada' : ''), i: 'edit', w: unread(s.id) ? 60 : 0, place: { kind: 'scene', scene: s.id, game: s.game, title: s.title } }))
 })
 
 /** Vista previa de lo elegido: el mensaje con el anterior y el siguiente, o lo último de una escena. */
@@ -106,7 +114,7 @@ const options = (e: MouseEvent, x: Item) => { const p = x.place; if (p?.kind ===
           <template v-for="g in groups" :key="g.t"><h4>{{ g.t }}</h4>
             <button v-for="x in g.l" :key="`${x.t}${x.s}${x.hit?.id ?? x.place?.scene ?? ''}`" class="it" role="option" :aria-selected="x === at" :class="{ on: x === at, msg1: x.hit }" @mousemove="sel = flat.indexOf(x)" @click="run(x, how($event))" @auxclick.middle="run(x, 'back')" @contextmenu="options($event, x)">
               <Face v-if="x.hit" :src="x.hit.face" :name="x.t" /><Cover v-else-if="x.place?.game" :id="x.place.game" :image="state.games.find((y) => y.id === x.place!.game)?.image" :title="state.games.find((y) => y.id === x.place!.game)?.title ?? x.s ?? ''" /><span v-else class="cover ic"><Icon :n="x.i" /></span>
-              <span v-if="x.hit" class="grow tx"><span class="cut"><strong>{{ x.t }}</strong> <span class="soft">{{ x.s }}</span></span><span class="sn"><template v-for="(m, i) in marks(x.hit.snippet)" :key="i"><mark v-if="m.hit">{{ m.t }}</mark><template v-else>{{ m.t }}</template></template></span></span>
+              <span v-if="x.hit" class="grow tx"><span class="cut"><strong>{{ x.t }}</strong> <span class="soft">{{ x.s }}{{ x.hit.similar ? ' · Similar' : '' }}</span></span><span class="sn"><template v-for="(m, i) in marks(x.hit.snippet)" :key="i"><mark v-if="m.hit">{{ m.t }}</mark><template v-else>{{ m.t }}</template></template></span></span>
               <span v-else class="grow tx cut">{{ x.t }}<span v-if="x.s" class="soft sub">{{ x.s }}</span></span>
               <span v-if="!x.hit && x.place?.scene && unread(x.place.scene)" class="badge">{{ unread(x.place.scene) }}</span><small v-if="x.hit" class="soft">{{ when(x.hit.ts) }}</small><kbd v-if="x.k">{{ x.k }}</kbd>
             </button></template>

@@ -6,13 +6,14 @@ import Prose from '../components/Prose.vue'
 import WidthGrip from '../components/WidthGrip.vue'
 import { api } from '../lib/api'
 import { text } from '../lib/sanitize'
-import { attempt, toast, useCached, type Tab } from '../lib/store'
+import { attempt, beforeRefresh, toast, useCached, type Tab } from '../lib/store'
 import { debounce } from '../lib/util'
 
 const p = defineProps<{ tab: Tab }>()
 const page = ref(0), html = ref(''), quote = ref<any>(null), busy = ref(false), box = ref<HTMLElement>()
 const t = useCached(() => `/foro/api/tema/${p.tab.topic}${page.value ? `?pagina=${page.value}` : '?entrada=1'}`, 5000)
 const key = `forum:${p.tab.topic}`, keep = debounce(() => api.setPref(key, html.value), 400), info = computed(() => t.data.value?.paginacion)
+beforeRefresh(keep.flush)
 onMounted(async () => { html.value = (await api.pref(key)) ?? ''; await t.load() })
 watch(page, async () => { await t.load(); box.value?.scrollTo(0, 0) })
 watch(t.data, (d) => { if (!d?.tema) return; p.tab.title = d.tema.titulo; if (d.tema.marcar_hasta_id) api.forumRead(d.tema.id, d.tema.marcar_hasta_id).catch(() => {}) })

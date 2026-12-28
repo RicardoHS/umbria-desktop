@@ -1,5 +1,5 @@
 import { reactive, shallowReactive } from 'vue'
-import { matcher, type Entry, type Matcher } from '../../core/wiki'
+import { characterEntries, matcher, type Entry, type Matcher } from '../../core/wiki'
 import { api, on } from './api'
 
 export interface Book { entries: Entry[]; match: Matcher | null }
@@ -8,19 +8,32 @@ const books = shallowReactive(new Map<number, Book>()), asked = new Set<number>(
 export const card = reactive({ id: '', game: 0, x: 0, y: 0 })
 
 /** Entradas de una partida, más sus personajes, que se conocen sin apuntarlos. Se cargan una vez y se mantienen al día. */
-export function book(game: number): Book | undefined {
-  if (game && !asked.has(game)) { asked.add(game); load(game); on(`wiki:${game}`, () => load(game)); on(`kv:/partidas/api/get-pjs-cinta/${game}`, () => load(game)) }
+const expanded = new Set<number>(), loading = new Map<number, number>()
+export function book(game: number, full = false): Book | undefined {
+  if (!game) return
+  const refresh = () => load(game)
+  const first = !asked.has(game), more = full && !expanded.has(game)
+  if (first) {
+    asked.add(game)
+    on(`wiki:${game}`, refresh)
+    on(`kv:/partidas/api/get-pjs-cinta/${game}`, refresh)
+  }
+  if (more) {
+    expanded.add(game)
+    on(`kv:/partidas/api/get-pjs/${game}`, refresh)
+  }
+  if (first || more) refresh()
   return books.get(game)
 }
 async function load(game: number) {
-  const [own, pjs] = await Promise.all([api.wiki(game).catch(() => []), api.cached(`/partidas/api/get-pjs-cinta/${game}`, 3_600_000).then((r) => r.data ?? [], () => [])])
-  const auto: Entry[] = pjs.filter((c: any) => !own.some((e) => e.char === c.id || e.name.toLowerCase() === c.nombre.toLowerCase()))
-    .map((c: any) => ({ id: `pj-${c.id}`, game, kind: c.jugadores?.length ? 'pj' : 'pnj', name: c.nombre, aliases: short(c.nombre), text: '', image: c.imagen, char: c.id, refs: [], updated: 0 }))
-  const entries = [...own.map((e) => (e.char ? { ...e, image: e.image ?? pjs.find((c: any) => c.id === e.char)?.imagen } : e)), ...auto]
+  const seq = (loading.get(game) ?? 0) + 1
+  loading.set(game, seq)
+  const cast = (source: string) => api.cached(`/partidas/api/${source}/${game}`, 3_600_000).then(r => r.data, () => [])
+  const [own, main, extra] = await Promise.all([api.wiki(game).catch(() => []), cast('get-pjs-cinta'), expanded.has(game) ? cast('get-pjs') : []])
+  if (loading.get(game) !== seq) return
+  const entries = characterEntries(game, own, extra, main)
   books.set(game, { entries, match: matcher(entries) })
 }
-/** Nadie escribe siempre el nombre completo: vale la primera palabra si es distintiva. */
-const short = (n: string) => { const w = n.split(/\s+/); return w.length > 1 && w[0].length > 3 && !/^(el|la|los|las|don|doña|sir|capit[aá]n|señora?|doctora?|hermana?|padre|madre|maestr[oa]|rey|reina|lord|lady|conde(sa)?|bar[oó]n(esa)?)$/i.test(w[0]) ? [w[0]] : [] }
 
 /** Señala los nombres conocidos dentro de un texto ya limpio. Una vez por entrada y mensaje, para no llenarlo de marcas. */
 export function mark(html: string, b: Book): string {

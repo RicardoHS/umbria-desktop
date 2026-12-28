@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import type { GScene } from '../lib/autorol'
-import { fuzzy } from '../lib/util'
+import { look } from '../lib/look'
+import { rankBy } from '../lib/util'
 
 /** Busca una escena de la historia por código o título, sin preguntar a la web. */
 const p = defineProps<{ scenes: GScene[]; label?: string; not?: number }>()
 const id = defineModel<number>({ required: true })
 const q = ref(''), on = ref(false), i = ref(0), el = ref<HTMLInputElement>()
 const now = computed(() => p.scenes.find((s) => s.id === id.value))
-const found = computed(() => { const l = p.scenes.filter((s) => s.id !== p.not); return !q.value.trim() ? l.slice(0, 40) : l.map((s) => [fuzzy(q.value, `${s.codigo} ${s.titulo}`), s] as const).filter(([n]) => n > 0).sort((a, b) => b[0] - a[0]).slice(0, 40).map(([, s]) => s) })
+const found = computed(() => rankBy(p.scenes.filter(s => s.id !== p.not), q.value, s => s.titulo, s => String(s.codigo), undefined, look.scene.approximate).slice(0, 40))
 const pick = (s?: GScene) => { if (!s) return; id.value = s.id; on.value = false; q.value = '' }
 const start = () => { on.value = true; i.value = 0; nextTick(() => el.value?.focus()) }
 function key(e: KeyboardEvent) {

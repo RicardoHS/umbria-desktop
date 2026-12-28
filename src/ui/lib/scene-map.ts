@@ -11,7 +11,7 @@ export function sceneMap(pages: PageData[]) {
   const total = Math.max(1, end?.total || end?.messages.length || 1)
   // Una escena suele abrirse por la última página, que puede estar a medias.
   const full = pages.find((x) => x.page < count && x.messages.length)
-  const size = full?.messages.length || (count > 1 && end?.page === count
+  const size = end?.perPage || full?.messages.length || (count > 1 && end?.page === count
     ? Math.max(1, Math.round((total - end.messages.length) / (count - 1)))
     : Math.ceil(total / count))
   const steps: Step[] = []

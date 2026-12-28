@@ -47,7 +47,8 @@ Además:
 
 - Se pinta desde SQLite y después se comprueba con el servidor. Las páginas que cambian poco no se vuelven a pedir en minutos u horas, según el tipo.
 - Con el socket abierto, los avisos llegan solos: se consulta cada 5 min, o cada 15 con la ventana detrás. Sin socket, cada 1 o 5 min.
-- En segundo plano solo se adelantan las escenas abiertas en las dos últimas semanas.
+- Al entrar en una partida o en una de sus escenas, se indexan en segundo plano todas las escenas visibles. Se reutilizan las páginas guardadas y se completan los huecos. Se vuelve a comprobar la última página ante novedades o si lleva más de un día sin revisarse. Se puede desactivar en Ajustes → Aspecto y navegación → Interfaz.
+- Las novedades fuera de esa descarga se adelantan para escenas consultadas en las dos últimas semanas. Las posiciones de partida siguen el orden de fecha e identificador entre los mensajes visibles. El símbolo ≥ indica un mínimo mientras falten páginas.
 - Ajustes enseña cuántas peticiones se han hecho en la última hora. Las imágenes y los reproductores no pasan por este control ni cuentan ahí.
 - **Leer mensajes por la API los marca como leídos.** Cuando la aplicación los descarga por su cuenta, restaura después la marca (`set-marcador`). La restauración pendiente se guarda en disco por si se cierra antes, y se anula si el usuario abre la escena mientras tanto.
 - Algunos GET modifican datos. Solo se leen por la caché las rutas de una lista cerrada (`SAFE_GET` y las de cada área).
@@ -68,15 +69,21 @@ La web no tiene notificaciones push, así que los avisos necesitan la aplicació
 
 ## Actualizaciones
 
-La aplicación busca versiones en las publicaciones de GitHub del repositorio donde se compile, 30 s después de abrir y cada seis horas. Comprueba la suma sha512 antes de instalar.
+La aplicación empaquetada consulta [el canal de instaladores](https://github.com/RicardoHS/umbria-desktop-releases/releases) a los 30 segundos y cada seis horas. En Ajustes se puede elegir descarga automática, aviso previo o comprobación manual. Tras descargar, la instalación se realiza al salir por completo o al pulsar el botón de reinicio. Si cerrar solo oculta la ventana, se puede salir desde la bandeja.
 
-1. Subir la versión en `package.json` y crear la etiqueta `vX.Y.Z`.
-2. El flujo compila para los tres sistemas y deja un **borrador** de publicación.
-3. Al publicarlo, las copias instaladas se actualizan.
+Las instalaciones 0.2.0 apuntan al repositorio privado y necesitan instalar una vez la versión 0.2.1 o posterior del nuevo canal. La versión de desarrollo no comprueba actualizaciones.
 
-El repositorio tiene que ser público. En Ajustes se elige entre descargar sin preguntar, avisar antes o comprobar a mano.
+### Preparar una versión
 
-En macOS la aplicación avisa y abre la descarga en el navegador: para sustituirse a sí misma necesitaría un certificado de Apple, que es de pago.
+1. Cambiar la versión de `package.json`, guardar los cambios en el repositorio privado y subir una etiqueta `vX.Y.Z` que coincida. El disparo manual de Actions permite probar la compilación sin crear un borrador.
+2. El flujo valida tipos, pruebas y paquetes de Windows, Linux y macOS. El paso final verifica que los tres manifiestos `latest*.yml` contienen los nombres, versiones, tamaños y sumas SHA-512 de los instaladores correspondientes.
+3. Con el secreto de Actions `RELEASES_TOKEN` restringido a escritura de contenidos en el repositorio de instaladores, el flujo crea un borrador. Sin ese secreto, se puede preparar desde el mismo commit con GitHub CLI autenticado y `npm run release:draft -- ID_DE_EJECUCION`. Los artefactos de Actions se conservan siete días. El token nunca forma parte de la aplicación.
+4. Revisar los archivos y publicar el borrador como versión estable más reciente en el repositorio de instaladores. Los borradores permanecen fuera del canal. El repositorio de código sigue siendo privado.
+
+### Plataformas
+
+- Windows usa NSIS. Linux utiliza AppImage o un paquete DEB. La instalación de paquetes del sistema puede pedir permisos de administrador.
+- macOS genera un DMG y un ZIP para cada arquitectura. Sin Developer ID, la aplicación comprueba versiones, avisa y abre la descarga en el navegador. Para la instalación automática, configurar en Actions `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID` y `APPLE_APP_SPECIFIC_PASSWORD`. El flujo comprueba la firma y la notarización. Los usuarios de una compilación sin Developer ID tendrán que instalar manualmente la primera versión firmada.
 
 ## Datos que se dejan en el servidor
 

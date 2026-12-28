@@ -3,7 +3,8 @@ import { computed, ref, shallowRef } from 'vue'
 import { act, api } from '../lib/api'
 import { download, exportItems, isEmpty, itemMax, move, plain, showValue, sortItems, type ItemOrder } from '../lib/game'
 import { attempt, toast } from '../lib/store'
-import { debounce, fold } from '../lib/util'
+import { look } from '../lib/look'
+import { debounce, rankBy } from '../lib/util'
 import Icon from './Icon.vue'
 import PlayModal from './PlayModal.vue'
 import SheetInput from './SheetInput.vue'
@@ -73,7 +74,7 @@ const label = (n: number) => (n === 1 ? 'un elemento' : `${n} elementos`)
   <PlayModal v-if="sent" :title="`Dar ${label(sent.ids.length)} a otro personaje`" @close="sent = null"><p v-if="!dests" class="soft" role="status">Buscando personajes…</p>
     <p v-else-if="!dests.length && !error" class="soft">No hay otros personajes de la partida que puedas editar y tengan esta misma lista.</p>
     <form v-else-if="dests.length" @submit.prevent="move2"><div class="seg"><button v-for="[k, t] in ([['copiar', 'Copiar'], ['mover', 'Mover']] as const)" :key="k" type="button" :class="{ on: sent.how === k }" @click="sent = { ...sent, how: k }">{{ t }}</button></div>
-      <input v-if="dests.length > 8" v-model="q" class="field" type="search" placeholder="Buscar personaje" aria-label="Buscar personaje" /><div class="who"><label v-for="d in dests.filter((d) => fold(d.nombre).includes(fold(q.trim())))" :key="d.id" class="c"><input v-model="to" type="checkbox" :value="d.id" />{{ d.nombre }}</label></div>
+      <input v-if="dests.length > 8" v-model="q" class="field" type="search" placeholder="Buscar personaje" aria-label="Buscar personaje" /><div class="who"><label v-for="d in rankBy(dests, q, d => d.nombre, undefined, undefined, look.scene.approximate)" :key="d.id" class="c"><input v-model="to" type="checkbox" :value="d.id" />{{ d.nombre }}</label></div>
       <div class="row"><button class="btn main" :disabled="busy || !to.length">{{ sent.how === 'mover' ? 'Mover' : 'Copiar' }}</button><button type="button" class="btn quiet" @click="sent = null">Cancelar</button></div></form>
     <p v-if="error" class="note" role="alert">{{ error }}</p></PlayModal>
 </template>

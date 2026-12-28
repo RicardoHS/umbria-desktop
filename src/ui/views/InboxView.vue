@@ -11,7 +11,7 @@ import type { Items } from '../lib/menu'
 import { copy } from '../lib/menus'
 import { SITE } from '../lib/route'
 import { text } from '../lib/sanitize'
-import { attempt, openUrl, state, toast, useCached, type Tab } from '../lib/store'
+import { attempt, beforeRefresh, openUrl, state, toast, useCached, type Tab } from '../lib/store'
 import { debounce, when } from '../lib/util'
 
 const box = ref('entrada'), at = ref(0), html = ref(''), writing = ref(false), subject = ref(''), to = ref<any[]>([]), find = ref(''), found = ref<any[]>([]), busy = ref(false)
@@ -20,6 +20,7 @@ onMounted(list.load)
 const pick = async (id: number) => { await keep(); at.value = id; writing.value = false; conv.data.value = null; html.value = (await api.pref(`pm:${id}`)) ?? ''; await conv.load(); if (conv.data.value?.no_leidos) api.readPm(id).then(() => list.load()).catch(() => {}) }
 const compose = async () => { await keep(); at.value = 0; writing.value = true; html.value = (await api.pref('pm:0')) ?? '' }
 const store = (k: number, v: string) => api.setPref(`pm:${k}`, v), later = debounce(store, 400)
+beforeRefresh(later.flush)
 const keep = async () => { later.cancel(); if (at.value || writing.value) await store(at.value, html.value) }
 const p = defineProps<{ tab: Tab }>()
 // Otras vistas piden escribir a alguien con `to=<id>&name=<nombre>`.

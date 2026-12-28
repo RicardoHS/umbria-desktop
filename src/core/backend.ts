@@ -1,6 +1,8 @@
 import { AREA_GET, AREAS } from './actions'
 import { isQuiet } from './alerts'
 import { Db, type SearchQuery } from './db'
+import { flag, finished } from './scene-status'
+import { errorText, musicError, sharedTracks } from './music'
 import { parseScenes } from './html'
 import { readMeta, stripMeta, writeMeta, type SceneMeta } from './meta'
 import { Net, SessionEnded } from './net'
@@ -86,7 +88,9 @@ export class Backend {
     signal.throwIfAborted()
     let data: any
     try { data = JSON.parse(res.body) } catch { /* HTML de error o de sesión caducada */ }
-    if (res.status >= 400) throw new ApiError(data?.error || data?.message || data?.mensaje || `El servidor ha respondido con un error (${res.status}).`, res.status)
+    const problem = musicError(r.path, data, res.status)
+    if (problem) throw new ApiError(problem, res.status)
+    if (res.status >= 400) throw new ApiError(errorText(data, `El servidor ha respondido con un error (${res.status}).`), res.status)
     if (data === undefined) throw new ApiError('La web ha devuelto una respuesta inesperada.', res.status)
     return data
   }
@@ -183,7 +187,8 @@ export class Backend {
   /** Devuelve lo guardado al instante y refresca detrás; avisa con `kv:<ruta>` si cambia. */
   async cached(path: string, maxAge = 15_000, bg = false): Promise<{ data: any; ts: number }> {
     this.assertSafe(path)
-    const hit = this.db.kv(`get:${path}`)
+    let hit = this.db.kv(`get:${path}`)
+    if (hit && musicError(path, hit.v, 200)) { this.db.delKv(`get:${path}`); hit = undefined }
     const load = () => this.once(path, async () => {
       const signal = this.net.signal, data = await this.json({ path, bg: bg || !!hit })
       signal.throwIfAborted()
@@ -215,7 +220,7 @@ export class Backend {
     if (res.status >= 400 || data?.error || data?.success === false || data?.ok === false) {
       // Los formularios de Django devuelven la página entera con el motivo dentro.
       const e = typeof data === 'string' ? /role="alert"[^>]*>([^<]+)</.exec(data)?.[1]?.trim() : data?.error
-      throw new ApiError((typeof e === 'string' && e) || data?.message || data?.mensaje || `El servidor no ha aceptado el cambio (${res.status}).`, res.status)
+      throw new ApiError(errorText(typeof data === 'string' ? { error: e } : data, `El servidor no ha aceptado el cambio (${res.status}).`), res.status)
     }
     return data
   }
@@ -298,7 +303,10 @@ export class Backend {
     if (force || !local.length) return load()
     // Cambian poco: abrir y cerrar pestañas no debe repetir la petición.
     const at = this.db.kv(`scenesAt:${game}`)?.v ?? 0, moved = this.games().find((g) => g.id === game)?.news.some((n) => !local.some((s) => s.id === n.id))
-    if (moved || Date.now() - at > 120_000) load().catch(this.late)
+    if (moved || Date.now() - at > 120_000) {
+      if (bg) return load()
+      load().catch(this.late)
+    }
     return local
   }
   private async sceneForm(id: number) {
@@ -329,7 +337,14 @@ export class Backend {
     signal.throwIfAborted()
     if (!r.success) throw new ApiError('No se ha podido guardar la escena.', 200)
     await this.scenes(game, true)
-    return Number(/(\d+)\/?$/.exec(r.url_escena)?.[1] ?? id)
+    const savedId = Number(/(\d+)\/?$/.exec(r.url_escena)?.[1] ?? id)
+    const closed = flag(change.finalizada)
+    if (closed !== undefined && savedId) {
+      this.db.setFinished(savedId, closed)
+      this.emit(`scenes:${game}`)
+      this.emit(`scene:${savedId}`)
+    }
+    return savedId
   }
   moveScene(game: number, id: number, after: number) { return this.saveScene(game, id, { posicion: after }) }
   async deleteScene(game: number, id: number) {
@@ -345,8 +360,8 @@ export class Backend {
     if (!s?.info || !this.db.cachedPages(scene).has(page)) return null
     const i = JSON.parse(s.info)
     return {
-      scene, game: s.game, title: s.title, gameTitle: i.partida.title, page, pages: s.pages, total: s.total, target, cached: true, ts: this.db.cachedPages(scene).get(page)!,
-      canWrite: !!i.permissions.nuevo_mensaje, canManage: !!i.permissions.gestionar_mensajes, finished: !!i.escena_finalizada,
+      scene, game: s.game, perPage: Number(i.per_page) || undefined, title: s.title, gameTitle: i.partida.title, page, pages: s.pages, total: s.total, target, cached: true, ts: this.db.cachedPages(scene).get(page)!,
+      canWrite: flag(i.permissions?.nuevo_mensaje) ?? false, canManage: flag(i.permissions?.gestionar_mensajes) ?? false, finished: finished(i) ?? false,
       messages: this.db.pageMessages(scene, page),
     }
   }
@@ -357,6 +372,9 @@ export class Backend {
     // Con message_id el servidor puede devolver page=0 cuando solo hay una página.
     const p = Math.max(1, Math.round(Number(d.meta.page)) || 1)
     const r = this.db.putPage(scene, d.meta.partida.id, p, d.meta, d.messages)
+    if (r.changed) this.emit(`chronology:${d.meta.partida.id}`)
+    if (r.closureChanged) this.emit(`scenes:${d.meta.partida.id}`)
+    if (r.closureChanged || r.permissionsChanged) this.emit(`sceneStatus:${scene}`, { finished: finished(d.meta), canWrite: flag(d.meta.permissions?.nuevo_mensaje) ?? false })
     return { ...r, page: p, meta: d.meta, messages: d.messages }
   }
   cachedPage(scene: number, page?: number, message?: number): PageData | null {
@@ -439,7 +457,10 @@ export class Backend {
       // Si algo se movió o se borró, hay que retroceder hasta encontrar una página intacta.
       if (!first.onlyAppended || (known?.total ?? 0) > first.meta.messages)
         for (let p = last; p >= 1; p--) if ((await get(p)) && p < first.page) break
-      if (full) for (let p = last; p >= 1; p--) if (!this.db.cachedPages(scene).has(p)) await get(p)
+      if (full) {
+        const pages = this.db.cachedPages(scene)
+        for (let p = last; p >= 1; p--) if (!pages.has(p)) await get(p)
+      }
     } finally {
       if (!signal.aborted) await this.restoreMark(scene).catch(() => {})
     }
@@ -466,14 +487,26 @@ export class Backend {
   indexStatus() { return Array.from(this.indexes.values(), (x) => ({ ...x.progress })) }
 
   /** Un trabajo por partida. Solo se vuelven a pedir las escenas fallidas al reintentar. */
-  indexGame(game: number, retry = false) {
+  indexGame(game: number, retry = false, automatic = false) {
     return this.once(`index:${game}`, async () => {
       const current = this.indexes.get(game)
       if (current && current.progress.done < current.progress.total) return current.progress.total
       const signal = this.net.signal
-      const ids = retry && current?.failed.length ? current.failed : (await this.scenes(game, true, true)).map((s) => s.id)
+      let ids: number[], complete = 0
+      if (automatic) {
+        const list = await this.scenes(game, false, true)
+        signal.throwIfAborted()
+        const missing = new Set(this.db.missingScenes(game, Date.now() - 86_400_000))
+        const news = this.games().find(g => g.id === game)?.news ?? []
+        for (const n of news) {
+          const ts = this.db.sql.get('select max(ts) ts from messages where scene=?', n.id)?.ts ?? 0
+          if (Date.parse(n.fecha) > ts) missing.add(n.id)
+        }
+        ids = list.filter(s => missing.has(s.id)).map(s => s.id)
+        complete = list.length - ids.length
+      } else ids = retry && current?.failed.length ? current.failed : (await this.scenes(game, true, true)).map((s) => s.id)
       signal.throwIfAborted()
-      const progress = { game, done: 0, total: ids.length, failed: 0 }
+      const progress = { game, done: complete, total: ids.length + complete, failed: 0 }
       const failed: number[] = []
       this.indexes.set(game, { progress, failed })
       this.emit('indexing', { ...progress })
@@ -487,7 +520,7 @@ export class Backend {
         progress.failed = failed.length
         this.emit('indexing', { ...progress })
       }).catch(this.late)
-      return ids.length
+      return progress.total
     })
   }
 
@@ -588,6 +621,8 @@ export class Backend {
     signal.throwIfAborted()
     if (r.status >= 400) throw new ApiError('No se ha podido borrar el mensaje.', r.status)
     this.db.dropMessage(id)
+    const game = this.db.pageInfo(scene)?.game
+    if (game) this.emit(`chronology:${game}`)
     this.emit(`scene:${scene}`)
   }
   async transfer(scene: number, action: 'mover' | 'copiar', dest: number, ids: number[]) {
@@ -657,8 +692,13 @@ export class Backend {
 
   // ---------- local ----------
   search(q: SearchQuery) { return this.db.search(q) }
+  sharedMusic(game: number) {
+    return sharedTracks(this.db.sql.all(`select id msg, scene, json_extract(json, '$.texto') body from messages
+      where game=? and instr(json, 'data-pista')>0 order by ts desc,id desc`, game))
+  }
+  gamePositions(game: number, scene: number) { return this.db.gamePositions(game, scene) }
   authors(game?: number) { return this.db.authors(game) }
-  allScenes() { return this.db.sql.all("select id, game, title from scenes where title<>'' order by game, pos").map((s) => ({ ...s, gameTitle: this.db.kv(`game:${s.game}`)?.v?.title ?? '' })) }
+  allScenes() { return this.db.sql.all("select id, game, title, info from scenes where title<>'' order by game, pos").map(({ info, ...s }) => ({ ...s, finished: info ? finished(JSON.parse(info)) : undefined, gameTitle: this.db.kv(`game:${s.game}`)?.v?.title ?? '' })) }
   /** Mensajes guardados de cada escena descargada, para saber qué falta. */
   stored(game: number): Record<number, number> { return Object.fromEntries(this.db.sql.all('select s.id, (select count(*) from messages m where m.scene=s.id) n from scenes s where s.game=? and exists(select 1 from pages p where p.scene=s.id)', game).map((r) => [r.id, r.n])) }
   localScenes(game: number) { return this.db.scenes(game) }
@@ -708,6 +748,15 @@ export class Backend {
     if (!r) return
     this.db.putDoc(k, 'wiki', r.game, null, Date.now(), true)
     this.emit(`wiki:${r.game}`)
+  }
+  gameOverview(game: number) {
+    const stats = this.db.sql.get<{ total: number; authors: number; week: number }>(
+      `select count(*) total, count(distinct nullif(author, '')) authors, count(case when ts>=? then 1 end) week
+        from messages where game=?`, Date.now() - 7 * 86_400_000, game)!
+    const latest = this.db.sql.all<{ id: number; scene: number; title: string; author: string; face: string; ts: number; excerpt: string }>(
+      `select m.id, m.scene, s.title, m.author, m.ts, substr(m.text, 1, 200) excerpt, coalesce(json_extract(m.json, '$.emisor.url'),'') face
+       from messages m join scenes s on s.id=m.scene where m.game=? order by m.ts desc, m.id desc limit 8`, game)
+    return { ...stats, latest }
   }
   /** Últimos mensajes guardados de las escenas con movimiento reciente, para el panel de dirección. */
   recent(game: number, days = 60, each = 40) {
@@ -780,8 +829,8 @@ export class Backend {
 export const EXPOSED = [
   'login', 'whoami', 'me', 'act', 'html', 'logout', 'cached', 'fresh', 'games', 'pmCount', 'refreshNews', 'scenes', 'sceneEdit', 'saveScene', 'moveScene', 'deleteScene',
   'cachedPage', 'openPage', 'locate', 'markUnread', 'indexGame', 'indexStatus', 'composeInfo', 'send', 'deleteMessage', 'transfer', 'roll', 'setField', 'sendPm', 'replyPm', 'readPm',
-  'forumReply', 'forumTopic', 'forumReact', 'forumFollow', 'forumRead', 'createGame', 'setNotifications', 'upload', 'search', 'authors', 'allScenes',
+  'forumReply', 'forumTopic', 'forumReact', 'forumFollow', 'forumRead', 'createGame', 'setNotifications', 'upload', 'search', 'sharedMusic', 'gamePositions', 'authors', 'allScenes',
   'localScenes', 'drafts', 'draft', 'putDraft', 'dropDraft', 'draftVersions', 'pref', 'setPref', 'stats', 'clearCache', 'sceneText',
-  'outbox', 'queue', 'unqueue', 'requeue', 'turns', 'snooze', 'refreshTurns', 'wiki', 'putEntry', 'dropEntry', 'recent', 'stored',
+  'outbox', 'queue', 'unqueue', 'requeue', 'turns', 'snooze', 'refreshTurns', 'wiki', 'putEntry', 'dropEntry', 'recent', 'gameOverview', 'stored',
 ] as const satisfies readonly (keyof Backend)[]
 export type Exposed = (typeof EXPOSED)[number]

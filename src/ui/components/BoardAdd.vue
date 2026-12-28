@@ -4,7 +4,8 @@ import { api } from '../lib/api'
 import type { BoardStore } from '../lib/board-store'
 import { abs } from '../lib/sanitize'
 import { toast } from '../lib/store'
-import { fold } from '../lib/util'
+import { look } from '../lib/look'
+import { rankBy } from '../lib/util'
 import Icon from './Icon.vue'
 
 const p = defineProps<{ s: BoardStore; at: { x: number; y: number } | null }>(), emit = defineEmits<{ close: [] }>()
@@ -24,7 +25,7 @@ async function load() {
   } catch (e: any) { error.value = e.message }
 }
 onMounted(load); watch(from, () => { top.value = 60; load() }); watch([q, kind], () => { top.value = 60 })
-const shown = computed(() => (lists.value[from.value] ?? []).filter((x) => fold(x.name).includes(fold(q.value.trim())) && (from.value === 'biblioteca' || !kind.value || x.type === kind.value) && !(x.type === 'grupo' && !x.members)))
+const shown = computed(() => rankBy((lists.value[from.value] ?? []).filter(x => (from.value === 'biblioteca' || !kind.value || x.type === kind.value) && !(x.type === 'grupo' && !x.members)), q.value, x => x.name, undefined, undefined, look.scene.approximate))
 function toggle(x: Row) { const i = picked.value.findIndex((y) => y.key === x.key); if (i < 0) picked.value.push({ ...x }); else if (x.type === 'pnj') picked.value[i].count = Math.min(100, picked.value[i].count + 1) }
 const whole = (v: unknown) => Number.isInteger(v) && (v as number) >= 0
 const bad = (x: Row) => (x.type !== 'pnj' ? '' : !whole(x.count) || x.count < 1 || x.count > 100 ? 'La cantidad va de 1 a 100.' : !whole(x.min) || !whole(x.max) ? 'La vida son números enteros.' : x.min > x.max ? 'La vida mínima no puede superar a la máxima.' : '')

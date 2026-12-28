@@ -201,12 +201,14 @@ function contextMenu(wc: Electron.WebContents) {
 }
 function createWindow(hidden = false) {
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, title: 'Umbría Desktop', backgroundColor: '#15141a', autoHideMenuBar: true,
+    width: 1440, height: 900, minWidth: 900, minHeight: 600, show: false, title: 'Umbría Desktop', frame: MAC, backgroundColor: '#15141a', autoHideMenuBar: true,
     webPreferences: { preload: join(import.meta.dirname, '../preload/preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: true, spellcheck: true },
   })
   // Se espera a los datos para no enseñar un tema que no es, pero la ventana sale aunque el llavero no conteste.
   if (!hidden) win.once('ready-to-show', async () => { await Promise.race([booted, new Promise((r) => setTimeout(r, 1500))]); win?.show() })
   for (const e of ['focus', 'blur', 'show', 'hide', 'minimize', 'restore'] as const) win.on(e as 'focus', () => { if (on) on.backend.focused = watched() })
+  for (const e of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'] as const)
+    win.on(e as 'maximize', () => send('windowState', windowState()))
   win.on('close', (e) => {
     if (quitting || updates.installing || !tray || on?.backend.pref('background') === false) return
     e.preventDefault()
@@ -238,7 +240,9 @@ function createWindow(hidden = false) {
     wc.on('zoom-changed', (_, d) => send('zoomStep', d === 'in' ? 1 : -1))
     // Los atajos de la aplicación siguen valiendo con el foco dentro de la página.
     wc.on('before-input-event', (e, i) => {
-      if (i.type !== 'keyDown' || !(i.control || i.meta || (i.alt && /^Arrow(Left|Right)$/.test(i.key))) || !/^([wptjnfb1-9+=\-0\\]|Tab|Arrow(Left|Right))$/i.test(i.key) || (i.key === 'f' && !i.shift)) return
+      if (i.type !== 'keyDown') return
+      const refresh = !i.shift && !i.alt && (i.key === 'F5' || ((i.control || i.meta) && i.key.toLowerCase() === 'r'))
+      if (!refresh && (!(i.control || i.meta || (i.alt && /^Arrow(Left|Right)$/.test(i.key))) || !/^([wptjnfb1-9+=\-0\\]|Tab|Arrow(Left|Right))$/i.test(i.key) || (i.key === 'f' && !i.shift))) return
       e.preventDefault()
       send('key', { key: i.key, ctrlKey: i.control, metaKey: i.meta, shiftKey: i.shift, altKey: i.alt })
     })
@@ -267,6 +271,18 @@ function createTray() {
 /** Solo vale la carpeta que se ha elegido en el diálogo del sistema. */
 let folder = ''
 const need = () => { if (!on) throw new Error('La aplicación está bloqueada.'); return on }
+const windowState = () => ({ maximized: !!win?.isMaximized(), fullscreen: !!win?.isFullScreen() })
+function controlWindow(action: unknown) {
+  if (!win || win.isDestroyed()) return
+  if (action === 'minimize') win.minimize()
+  if (action === 'toggle') {
+    if (win.isFullScreen()) win.setFullScreen(false)
+    else if (win.isMaximized()) win.unmaximize()
+    else win.maximize()
+  }
+  if (action === 'close') win.close()
+  return windowState()
+}
 const SHELL: Record<string, (arg: any) => unknown> = {
   external: (u) => { if (/^(https?:\/\/|mailto:)/.test(u)) return shell.openExternal(u) },
   zoom: (v) => zoom(typeof v === 'number' ? v : undefined),
@@ -353,7 +369,9 @@ if (first) app.whenReady().then(async () => {
     if (a === 'board') return live.board(arg)
     return live.leave()
   }))
-  ipcMain.handle('shell', guard((a: string, arg: any) => { if (!Object.hasOwn(SHELL, a)) throw new Error('No permitido'); return SHELL[a](arg) }))
+  const invokeShell = guard((a: string, arg: any) => { if (!Object.hasOwn(SHELL, a)) throw new Error('No permitido'); return SHELL[a](arg) })
+  // Los botones de la ventana también funcionan mientras se está abriendo el llavero.
+  ipcMain.handle('shell', (e, a, arg) => a === 'window' && own(e) ? { ok: controlWindow(arg) } : invokeShell(e, a, arg))
 
   vault = new Vault(join(app.getPath('userData'), 'vault.json'))
   booted = vault.open().then((key) => key ? unlock(key) : undefined).catch(() => { fault = 'La clave guardada no abre los datos de este equipo. Si el llavero del sistema está bloqueado, desbloquéalo y vuelve a abrir la aplicación.' })
