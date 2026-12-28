@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { Backend } from '../src/core/backend'
+import { attachPortraits, portraitKey, similar } from '../src/core/portraits'
+import { characterEntries, cleanEntry } from '../src/core/wiki'
+import { withSuggestions, WikiIndex } from '../src/core/wiki-index'
+import { FakeUmbria, memorySql } from './helpers'
+
+describe('enciclopedia automática', () => {
+  it('puntúa por mensajes distintos, agrupa lugares y distingue términos comunes de las muletillas', () => {
+    const index = new WikiIndex()
+    for (let id = 1; id <= 4; id++) index.add({ id, scene: id % 2, author: 'Tania',
+      text: 'Ahora Tania lleva el astrolabio al Castillo de Bruma. El capitán Mauro vigila la entrada. La mano y el tiempo.' })
+    index.add({ id: 5, scene: 1, author: 'Iván', text: 'Vi a Roldán. Vi a Roldán. Vi a Roldán.' })
+    const terms = index.entries(1)
+    expect(terms).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'Castillo de Bruma', kind: 'lugar', mentions: 4 }),
+      expect.objectContaining({ name: 'Capitán Mauro', kind: 'pnj' }),
+      expect.objectContaining({ name: 'astrolabio', kind: 'termino' }),
+    ]))
+    expect(terms.some(t => ['Tania', 'Roldán', 'Ahora', 'mano', 'tiempo', 'Bruma'].includes(t.name))).toBe(false)
+    const note = cleanEntry({ game: 1, kind: 'lugar', aliases: ['Castillo de Bruma'], name: 'Casa' })
+    const list = withSuggestions([note], terms, ['auto-astrolabio'])
+    expect(list.filter(x => x.name === 'Castillo de Bruma' || x.name === 'astrolabio')).toEqual([])
+    expect(list[0]).toBe(note)
+  })
+  it('solo lee lo descargado para esta partida y elimina propuestas al borrar los mensajes', async () => {
+    const web = new FakeUmbria(), b = new Backend(memorySql(), web.transport, () => {})
+    b.db.putPage(8, 1, 1, { escena: { title: 'R' }, partida: { id: 1 }, pages: 1, messages: 1 },
+      [{ id: 102, fecha: 5, emisor: { nombre: 'Agente', rol: 'PNJ', url: '/a.jpg', id_personaje: 6 }, texto: 'Hola' } as any])
+    expect((await b.wikiSuggestions(2)).terms).toEqual([])
+    const first = await b.wikiSuggestions(1)
+    expect(first.terms[0]).toMatchObject({ name: 'Agente', kind: 'pnj', image: '/a.jpg', char: 6 })
+    expect(withSuggestions(characterEntries(1, [], [{ id: 6, nombre: 'Agente', tipo: 'pj' }]), first.terms, [])).toHaveLength(1)
+    b.db.dropScene(8)
+    expect((await b.wikiSuggestions(1)).terms).toEqual([])
+    expect(web.log).toHaveLength(0)
+  })
+  it('no fusiona homónimos, retratos compartidos ni identificadores distintos', () => {
+    const note = cleanEntry({ game: 1, kind: 'pnj', name: 'Alex', image: '/a.png?w=32' })
+    const cast = characterEntries(1, [note], [{ id: 8, nombre: 'Alex', imagen: '/b.png' }, { id: 9, nombre: 'Alex', imagen: '/a.png' }])
+    expect(cast.map(c => c.char)).toEqual([9, 8])
+    expect(note.char).toBeUndefined()
+    attachPortraits(cast, [{ author: 'Lince', image: '/a.png?h=64' }, { author: 'Otro', image: '/a.png', char: 88 }])
+    expect(cast[0].aliases).toEqual(['Lince'])
+    expect(cast[1].aliases).toEqual([])
+    cast[1].image = '/a.png'
+    attachPortraits(cast, [{ author: 'Desconocida', image: '/a.png' }])
+    expect(cast.flatMap(e => e.aliases)).toEqual(['Lince'])
+    expect(portraitKey('/static/img/sin_imagen.png')).toBe('')
+  })
+  it('acepta la misma ilustración recomprimida, jamás un retrato plano', () => {
+    const pixels = Uint8ClampedArray.from([12, 22, 32, 255, 202, 240, 212, 255])
+    const thumb = pixels.map(v => v + 2)
+    expect(similar(pixels, thumb)).toBe(true)
+    expect(similar(thumb, thumb.map(v => 255 - v))).toBe(false)
+    expect(similar(new Uint8ClampedArray(16), new Uint8ClampedArray(16))).toBe(false)
+    const cast = characterEntries(1, [], [{ id: 7, nombre: 'Dora', imagen: '/d.png' }])
+    attachPortraits(cast, [{ author: 'Rayo', image: '/e.png' }], new Map([[portraitKey('/d.png'), pixels], [portraitKey('/e.png'), thumb]]))
+    expect(cast[0].aliases).toContain('Rayo')
+  })
+})

@@ -1,10 +1,11 @@
+import { portraitKey } from './portraits'
 import { flag } from './scene-status'
 
-export const KINDS = { pj: 'Protagonistas', pnj: 'PNJ', lugar: 'Lugares', pista: 'Pistas', objeto: 'Objetos', grupo: 'Grupos', nota: 'Notas' } as const
+export const KINDS = { pj: 'Protagonistas', pnj: 'PNJ', lugar: 'Lugares', pista: 'Pistas', objeto: 'Objetos', grupo: 'Grupos', termino: 'Términos', nota: 'Notas' } as const
 export type WikiKind = keyof typeof KINDS
 /** Dónde se menciona: un mensaje concreto, con la frase que se apuntó. */
 export interface Ref { scene: number; msg: number; who?: string; quote?: string }
-export interface Entry { id: string; game: number; kind: WikiKind; name: string; aliases: string[]; text: string; image?: string; char?: number; refs: Ref[]; solved?: boolean; updated: number }
+export interface Entry { mentions?: number; id: string; game: number; kind: WikiKind; name: string; aliases: string[]; text: string; image?: string; char?: number; refs: Ref[]; solved?: boolean; updated: number }
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** Nadie escribe siempre el nombre completo: vale la primera palabra si es distintiva. */
@@ -31,11 +32,20 @@ export function characterEntries(game: number, own: Entry[], ...sources: any[]):
     }
   }
   const entries = own.map(e => ({ ...e }))
+  const cast = [...roster.values()]
+  const duplicates = (name: string) => cast.filter(c => fold(c.nombre.trim()) === fold(name)).length > 1
   for (const c of roster.values()) {
     const name = c.nombre.trim()
-    const found = entries.find(e => e.char === c.id) ?? entries.find(e =>
-      !e.char && (e.kind === 'pj' || e.kind === 'pnj') && [e.name, ...e.aliases].some(n => fold(n) === fold(name)))
+    const image = portraitKey(c.imagen)
+    const free = entries.filter(e => !e.char && (e.kind === 'pj' || e.kind === 'pnj'))
+    const matching = image && cast.filter(x => portraitKey(x.imagen) === image).length === 1
+      ? free.filter(e => portraitKey(e.image) === image) : []
+    const byName = free.filter(e => [e.name, ...e.aliases].some(n => fold(n) === fold(name)) &&
+      (!image || !portraitKey(e.image) || image === portraitKey(e.image)))
+    const found = entries.find(e => e.char === c.id) ?? (matching.length === 1 ? matching[0] :
+      !duplicates(name) && byName.length === 1 ? byName[0] : undefined)
     if (found) {
+      if (!duplicates(name) && ![found.name, ...found.aliases].some(n => fold(n) === fold(name))) found.aliases = [...found.aliases, name]
       found.char = c.id
       found.image ||= c.imagen
     } else {

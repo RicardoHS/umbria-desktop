@@ -7,6 +7,7 @@ import { parseScenes } from './html'
 import { readMeta, stripMeta, writeMeta, type SceneMeta } from './meta'
 import { Net, SessionEnded } from './net'
 import { awake, due, MOVES, toTurns, type Snoozed, type Turn } from './turns'
+import { WikiIndex, type Passage } from './wiki-index'
 import { cleanEntry, type Entry } from './wiki'
 import { plain } from './html'
 import { merge, type SyncItem } from './sync'
@@ -743,6 +744,22 @@ export class Backend {
   }
 
   // ---------- enciclopedia ----------
+  wikiSuggestions(game: number) {
+    return this.once('wiki-suggestions:' + game, async () => {
+      const index = new WikiIndex(), signal = this.net.signal
+      let at = 0
+      for (;;) {
+        signal.throwIfAborted()
+        const rows = this.db.sql.all<Passage>(`select id,scene,author,text,char_id as char,
+          json_extract(json,'$.emisor.rol') as role, json_extract(json,'$.emisor.url') as image
+          from messages where game=? and id>? order by id limit 80`, game, at)
+        for (const row of rows) index.add(row)
+        if (rows.length < 80) return { terms: index.entries(game), faces: [...index.faces.values()] }
+        at = rows[rows.length - 1].id
+        await new Promise(resolve => setTimeout(resolve, 1))
+      }
+    })
+  }
   wiki(game: number): Entry[] { return this.db.docs('wiki', this.own('wiki|'), game).filter((r) => !r.deleted).map((r) => cleanEntry(JSON.parse(r.data))) }
   putEntry(e: Partial<Entry>): Entry {
     const x = cleanEntry({ ...e, updated: Date.now() })
@@ -839,6 +856,6 @@ export const EXPOSED = [
   'cachedPage', 'openPage', 'locate', 'markUnread', 'indexGame', 'indexStatus', 'composeInfo', 'send', 'deleteMessage', 'transfer', 'roll', 'setField', 'sendPm', 'replyPm', 'readPm',
   'forumReply', 'forumTopic', 'forumReact', 'forumFollow', 'forumRead', 'createGame', 'setNotifications', 'upload', 'search', 'sharedMusic', 'gamePositions', 'authors', 'allScenes',
   'localScenes', 'drafts', 'draft', 'putDraft', 'dropDraft', 'draftVersions', 'pref', 'setPref', 'stats', 'clearCache', 'sceneText',
-  'outbox', 'queue', 'unqueue', 'requeue', 'turns', 'snooze', 'refreshTurns', 'wiki', 'putEntry', 'dropEntry', 'recent', 'gameOverview', 'stored',
+  'outbox', 'queue', 'unqueue', 'requeue', 'turns', 'snooze', 'refreshTurns', 'wiki', 'wikiSuggestions', 'putEntry', 'dropEntry', 'recent', 'gameOverview', 'stored',
 ] as const satisfies readonly (keyof Backend)[]
 export type Exposed = (typeof EXPOSED)[number]

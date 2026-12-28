@@ -37,6 +37,8 @@ const options = [
   ['bookmarks', 'Marcadores personales', 'Marca mensajes con la estrella y consúltalos en el inicio de la partida.'],
   ['favorites', 'Escenas favoritas y fijadas', 'Usa el menú de una escena para destacarla o fijarla arriba en tu lista.'],
   ['savedSearches', 'Búsquedas guardadas', 'Conserva tus filtros de búsqueda en este equipo.'],
+  ['autoWiki', 'Completar la enciclopedia', 'Detecta PNJ, lugares, objetos, grupos, pistas y términos en los mensajes guardados.'],
+  ['portraits', 'Comparar retratos de personajes', 'Relaciona posibles alias por la ilustración del personaje. La comparación se hace en este equipo.'],
   ['groupScenes', 'Separar escenas abiertas y cerradas', 'Puedes plegar cada grupo en la lista de escenas de la partida.'],
   ['approximate', 'Búsqueda aproximada', 'Admite erratas en títulos y mensajes. Usa comillas para una frase exacta.'],
   ['mapPreview', 'Vista previa al señalar', 'Muestra un extracto si el mensaje ya está cargado.'],
@@ -51,7 +53,7 @@ const options = [
   ['readers', 'Retratos de los destinatarios', ''],
   ['widthGrip', 'Arrastrar el margen para cambiar el ancho', ''],
 ] as const
-const disabled = (key: string) => key.startsWith('map') ? scene.minimap === 'off' : key === 'hold' && !scene.navigation
+const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.startsWith('map') ? scene.minimap === 'off' : key === 'hold' && !scene.navigation
 </script>
 <template>
   <section class="scene-settings" aria-label="Aspecto y navegación">
@@ -112,7 +114,7 @@ const disabled = (key: string) => key.startsWith('map') ? scene.minimap === 'off
       <label v-if="section === 'Mensajes'" class="option"><span>Interlineado del mensaje</span>
         <span class="row"><input type="range" min="1.25" max="2.1" step="0.05" :value="scene.lineHeight" @input="setLook({ scene: { lineHeight: Number(($event.target as HTMLInputElement).value) } })" /><output>{{ scene.lineHeight.toLocaleString('es', { minimumFractionDigits: 2 }) }}</output></span>
       </label>
-      <label v-for="[key, label, note] in options" v-show="section === (['approximate', 'groupScenes', 'autoIndex', 'indexProgress', 'history', 'bookmarks', 'favorites', 'savedSearches'].includes(key) ? 'Interfaz' : readOptions.has(key) ? 'Mensajes' : 'Minimapa y saltos')" :key="key" class="option" :class="{ inactive: disabled(key) }">
+      <label v-for="[key, label, note] in options" v-show="section === (['approximate', 'groupScenes', 'autoIndex', 'indexProgress', 'history', 'bookmarks', 'favorites', 'savedSearches', 'autoWiki', 'portraits'].includes(key) ? 'Interfaz' : readOptions.has(key) ? 'Mensajes' : 'Minimapa y saltos')" :key="key" class="option" :class="{ inactive: disabled(key) }">
         <span>{{ label }}<small v-if="note">{{ note }}</small></span>
         <input type="checkbox" :aria-label="label" :disabled="disabled(key)" :checked="scene[key]" @change="setLook({ scene: { [key]: !scene[key] } })" />
       </label>

@@ -18,6 +18,8 @@ export const SCENE_LOOK = {
   bookmarks: true,
   favorites: true,
   savedSearches: true,
+  autoWiki: true,
+  portraits: true,
   postNumber: true,
   gameNumber: true,
   lineHeight: 1.65,

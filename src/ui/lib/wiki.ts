@@ -1,13 +1,38 @@
-import { reactive, shallowReactive } from 'vue'
+import { withSuggestions } from '../../core/wiki-index'
+import { attachPortraits, type Pixels } from '../../core/portraits'
+import { look } from './look'
+import { thumbnails } from './portraits'
+import { debounce } from './util'
+import { reactive, shallowReactive, watch } from 'vue'
 import { characterEntries, matcher, type Entry, type Matcher } from '../../core/wiki'
 import { api, on } from './api'
 
-export interface Book { entries: Entry[]; match: Matcher | null }
+export interface Book { hidden: string[]; entries: Entry[]; match: Matcher | null }
 const books = shallowReactive(new Map<number, Book>()), asked = new Set<number>()
 /** Tarjeta que sale al pasar por un nombre reconocido. */
 export const card = reactive({ id: '', game: 0, x: 0, y: 0 })
 
 /** Entradas de una partida, más sus personajes, que se conocen sin apuntarlos. Se cargan una vez y se mantienen al día. */
+const discoveries = new Map<number, Awaited<ReturnType<typeof api.wikiSuggestions>>>()
+const generations = new Map<number, number>()
+async function discover(game: number) {
+  const generation = (generations.get(game) ?? 0) + 1
+  generations.set(game, generation)
+  discoveries.delete(game)
+  if (look.scene.autoWiki) {
+    const result = await api.wikiSuggestions(game).catch(() => null)
+    if (!result || generations.get(game) !== generation) return
+    discoveries.set(game, result)
+  }
+  load(game)
+}
+export async function hideSuggestions(game: number, id?: string) {
+  const hidden = id ? [...new Set([...(books.get(game)?.hidden ?? []), id])] : []
+  await api.setPref('wikiHidden:' + game, hidden)
+  await load(game)
+}
+watch(() => look.scene.autoWiki, () => { for (const game of asked) discover(game) })
+watch(() => look.scene.portraits, () => { for (const game of asked) load(game) })
 const expanded = new Set<number>(), loading = new Map<number, number>()
 export function book(game: number, full = false): Book | undefined {
   if (!game) return
@@ -15,6 +40,11 @@ export function book(game: number, full = false): Book | undefined {
   const first = !asked.has(game), more = full && !expanded.has(game)
   if (first) {
     asked.add(game)
+    const update = debounce(() => { if (look.scene.autoWiki) discover(game) }, 1400)
+    on('chronology:' + game, update)
+    on('scenes:' + game, update)
+    on('indexReset', () => { update.cancel(); discover(game) })
+    if (look.scene.autoWiki) discover(game)
     on(`wiki:${game}`, refresh)
     on(`kv:/partidas/api/get-pjs-cinta/${game}`, refresh)
   }
@@ -29,10 +59,26 @@ async function load(game: number) {
   const seq = (loading.get(game) ?? 0) + 1
   loading.set(game, seq)
   const cast = (source: string) => api.cached(`/partidas/api/${source}/${game}`, 3_600_000).then(r => r.data, () => [])
-  const [own, main, extra] = await Promise.all([api.wiki(game).catch(() => []), cast('get-pjs-cinta'), expanded.has(game) ? cast('get-pjs') : []])
+  const [own, main, extra, hidden] = await Promise.all([api.wiki(game).catch(() => []), cast('get-pjs-cinta'),
+    expanded.has(game) ? cast('get-pjs') : [], api.pref('wikiHidden:' + game).catch(() => null)])
+  const dismissed: string[] = Array.isArray(hidden) ? hidden : []
   if (loading.get(game) !== seq) return
-  const entries = characterEntries(game, own, extra, main)
-  books.set(game, { entries, match: matcher(entries) })
+  const data = discoveries.get(game)
+  const stale = () => loading.get(game) !== seq
+  const publish = (pixels?: Pixels) => {
+    let entries = characterEntries(game, own, extra, main)
+    if (data && look.scene.autoWiki) {
+      if (look.scene.portraits) attachPortraits(entries, data.faces, pixels)
+      entries = withSuggestions(entries, data.terms, dismissed)
+    }
+    books.set(game, { entries, hidden: dismissed, match: matcher(entries) })
+    return entries
+  }
+  const entries = publish()
+  if (data && expanded.has(game) && look.scene.portraits && look.scene.autoWiki) {
+    const pixels = await thumbnails(entries, data.faces, stale)
+    if (!stale() && pixels.size) publish(pixels)
+  }
 }
 
 /** Señala los nombres conocidos dentro de un texto ya limpio. Una vez por entrada y mensaje, para no llenarlo de marcas. */

@@ -14,6 +14,7 @@ create table if not exists messages(
   id integer primary key, scene integer not null, game integer not null, page integer not null, idx integer not null,
   author text not null, char_id integer, ts integer not null, text text not null, json text not null);
 create index if not exists messages_scene on messages(scene, page, idx);
+create index if not exists messages_by_game on messages(game, id);
 create index if not exists messages_chronology on messages(game, ts, id, scene);
 create table if not exists pages(scene integer, page integer, ts integer not null, primary key(scene, page));
 create virtual table if not exists messages_fts using fts5(text, author, content='messages', content_rowid='id',
