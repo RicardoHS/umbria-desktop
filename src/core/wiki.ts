@@ -59,8 +59,14 @@ export function characterEntries(game: number, own: Entry[], ...sources: any[]):
 export interface Matcher { re: RegExp; of(word: string): string | undefined }
 /** Reconoce en un texto los nombres de la enciclopedia, sin distinguir tildes ni mayúsculas y por palabras enteras. Gana el nombre más largo. */
 export function matcher(entries: Pick<Entry, 'id' | 'name' | 'aliases'>[]): Matcher | null {
-  const by = new Map<string, string>()
-  for (const e of entries) for (const n of [e.name, ...e.aliases]) { const k = fold(n.trim()); if (k.length >= 3 && !by.has(k)) by.set(k, e.id) }
+  const by = new Map<string, string>(), ambiguous = new Set<string>()
+  for (const e of entries) for (const n of [e.name, ...e.aliases]) {
+    const k = fold(n.trim())
+    if (k.length < 3) continue
+    if (by.has(k) && by.get(k) !== e.id) ambiguous.add(k)
+    else by.set(k, e.id)
+  }
+  for (const k of ambiguous) by.delete(k)
   if (!by.size) return null
   // Cada letra acepta su versión con tilde: el texto se compara tal cual está escrito.
   const loose = (s: string) => [...s].map((c) => ({ a: '[aáàâä]', e: '[eéèêë]', i: '[iíìîï]', o: '[oóòôö]', u: '[uúùûü]', n: '[nñ]', c: '[cç]' })[c] ?? c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('').replace(/\s+/g, '\\s+')

@@ -41,10 +41,11 @@ watch(() => [p.active, p.focused, look.scene.history] as const, ([active, focuse
   if (!active || !focused || !look.scene.history) flush()
   else schedule()
 })
-watch(() => [current.value?.id, p.focused, p.active, p.busy, look.scene.history] as const, ([id, focused, active, busy, enabled]) => {
+watch(() => [current.value?.id, p.focused, p.active, p.busy, look.scene.history, Math.round((current.value?.fraction ?? 0) * 100)] as const, ([id, focused, active, busy, enabled]) => {
   const page = p.pages[0], msg = id && map.value.byId.get(id)?.message
   if (!enabled || !focused || !active || busy || !msg || !page || document.hidden) return
-  pendingPlace = place(p.scene, page.game, page.title, msg)
+  if (pendingPlace?.message === id) pendingPlace.fraction = current.value?.fraction
+  else pendingPlace = place(p.scene, page.game, page.title, msg, current.value?.fraction)
   clearTimeout(timer)
   timer = setTimeout(flush, 450)
 })

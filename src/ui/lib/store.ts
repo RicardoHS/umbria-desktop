@@ -1,3 +1,4 @@
+import type { Entry } from '../../core/wiki'
 import { loadShelf } from './reading'
 import { computed, onScopeDispose, reactive, ref, shallowRef, type Ref } from 'vue'
 import type { Draft, Game } from '../../core/types'
@@ -8,14 +9,14 @@ import { isSite, route, SITE } from './route'
 
 export type Kind = 'home' | 'game' | 'scene' | 'search' | 'inbox' | 'forum' | 'topic' | 'finder' | 'chat' | 'web' | 'settings' | 'explore'
   | 'account' | 'config' | 'sheets' | 'combat' | 'decks' | 'annex' | 'board' | 'autorol' | 'autoplay' | 'autoedit' | 'read' | 'user' | 'gameinfo' | 'wiki' | 'export'
-export interface Tab { id: string; kind: Kind; title: string; game?: number; scene?: number; page?: number; message?: number; url?: string; topic?: number; q?: string; at?: number; /** Identificador o ruta propia de la vista (combate, tablero, historia, artículo…). */ ref?: string | number
+export interface Tab { id: string; kind: Kind; title: string; game?: number; scene?: number; page?: number; message?: number; fraction?: number; url?: string; topic?: number; q?: string; at?: number; /** Identificador o ruta propia de la vista (combate, tablero, historia, artículo…). */ ref?: string | number
   /** Lado de la ventana cuando está partida: 1 es el derecho. */
   pane?: 0 | 1; pin?: boolean }
 
 export const state = reactive({
   ready: false, user: null as null | { id: number; name: string }, games: [] as Game[], drafts: [] as Draft[],
   tabs: [] as Tab[], active: '', /** Pestaña que enseña cada lado. El derecho vacío es una ventana sin partir. */ panes: ['', ''] as [string, string], pane: 0 as 0 | 1, ratio: 0.5, sideWidth: 256, asideWidth: 340, game: 0, offline: '', synced: 0, pm: 0, /** Escenas que esperan una respuesta tuya. */ turns: 0, palette: false, side: true, panel: true,
-  sceneForm: null as null | { game: number; id: number }, newGame: false, report: false, /** Apunte de enciclopedia que se está escribiendo. */ entry: null as null | { game: number; id?: string; kind?: 'pj' | 'pnj'; char?: number; name?: string; quote?: string; from?: { scene: number; msg: number; who: string } }, image: '', update: null as null | { state: string; version?: string; percent?: number; message?: string; at?: number; current: string; manualInstall?: boolean }, media: { images: true, embeds: true }, alerts: { ...ALERTS } as Alerts, toasts: [] as { id: number; text: string; bad: boolean }[],
+  sceneForm: null as null | { game: number; id: number }, newGame: false, report: false, /** Apunte de enciclopedia que se está escribiendo. */ entry: null as null | { game: number; seed?: Entry; onSaved?: (saved: Entry) => void; id?: string; kind?: 'pj' | 'pnj'; char?: number; name?: string; quote?: string; from?: { scene: number; msg: number; who: string } }, image: '', update: null as null | { state: string; version?: string; percent?: number; message?: string; at?: number; current: string; manualInstall?: boolean }, media: { images: true, embeds: true }, alerts: { ...ALERTS } as Alerts, toasts: [] as { id: number; text: string; bad: boolean }[],
 })
 const closed: { tab: Tab; index: number; left?: string; right?: string; collapsed: boolean }[] = []
 export const tab = computed(() => state.tabs.find((t) => t.id === state.active))
@@ -145,7 +146,7 @@ function save() {
 }
 function writeTabs() {
   clearTimeout(timer)
-  return api.setPref('tabs', { tabs: state.tabs.map(({ message, ...t }) => t), active: state.active, panes: state.panes, pane: state.pane, ratio: state.ratio, sideWidth: state.sideWidth, asideWidth: state.asideWidth, side: state.side, panel: state.panel })
+  return api.setPref('tabs', { tabs: state.tabs.map(({ message, fraction, ...t }) => t), active: state.active, panes: state.panes, pane: state.pane, ratio: state.ratio, sideWidth: state.sideWidth, asideWidth: state.asideWidth, side: state.side, panel: state.panel })
 }
 export { save as saveLayout }
 

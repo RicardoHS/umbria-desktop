@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Backend } from '../src/core/backend'
 import { attachPortraits, portraitKey, similar } from '../src/core/portraits'
-import { characterEntries, cleanEntry } from '../src/core/wiki'
+import { characterEntries, cleanEntry, matcher } from '../src/core/wiki'
 import { withSuggestions, WikiIndex } from '../src/core/wiki-index'
 import { FakeUmbria, memorySql } from './helpers'
 
@@ -40,6 +40,7 @@ describe('enciclopedia automática', () => {
     const cast = characterEntries(1, [note], [{ id: 8, nombre: 'Alex', imagen: '/b.png' }, { id: 9, nombre: 'Alex', imagen: '/a.png' }])
     expect(cast.map(c => c.char)).toEqual([9, 8])
     expect(note.char).toBeUndefined()
+    expect(matcher(cast)?.of('Alex')).toBeUndefined()
     attachPortraits(cast, [{ author: 'Lince', image: '/a.png?h=64' }, { author: 'Otro', image: '/a.png', char: 88 }])
     expect(cast[0].aliases).toEqual(['Lince'])
     expect(cast[1].aliases).toEqual([])

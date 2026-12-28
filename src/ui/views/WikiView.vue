@@ -36,9 +36,15 @@ watch(one, async (e, _, cleanup) => {
 const suggested = (e: Entry) => e.id.startsWith('auto-')
 const auto = (e: Entry) => e.id.startsWith('pj-') || suggested(e)
 const dismiss = async (e: Entry) => { await attempt(hideSuggestions(game.value, e.id)); at.value = '' }
-// Un personaje que solo se conocía por la web pasa a ser una entrada propia al escribir en ella.
-async function edit(e: Entry) {
-  if (auto(e)) { const x = await attempt(api.putEntry({ ...e, id: undefined, aliases: e.aliases })); if (!x) return; at.value = x.id; state.entry = { game: game.value, id: x.id } } else state.entry = { game: game.value, id: e.id }
+// Al cancelar no se guarda una copia vacía ni se pierden sugerencias.
+function edit(e: Entry) {
+  state.entry = auto(e) ? {
+    game: game.value, seed: e,
+    onSaved: saved => {
+      at.value = saved.id
+      if (suggested(e) && saved.name !== e.name) attempt(hideSuggestions(game.value, e.id))
+    },
+  } : { game: game.value, id: e.id }
 }
 async function drop(e: Entry) { if (sure.value !== e.id) { sure.value = e.id; return } await attempt(api.dropEntry(e.id)); at.value = ''; toast('Entrada borrada.') }
 const goto = (r: { scene: number; msg: number }, bg = false) => open({ kind: 'scene', scene: r.scene, game: game.value, title: 'Escena', message: r.msg }, bg)
@@ -50,7 +56,7 @@ const marks = (s: string) => s.split(/(\x01[^\x02]*\x02)/).map((t) => ({ hit: t.
     <div class="ix"><div class="bar"><input v-model="q" class="field" placeholder="Buscar en la enciclopedia" aria-label="Buscar en la enciclopedia" /><button class="btn main" @click="state.entry = { game, kind: kind === 'pnj' || kind === 'pj' ? kind : undefined }"><Icon n="plus" />{{ kind === 'pnj' ? 'Nuevo PNJ' : 'Apuntar' }}</button><button v-if="compact" class="ico" title="Abrir enciclopedia en pestaña" aria-label="Abrir enciclopedia en pestaña" @click="expand"><Icon n="out" /></button></div>
       <div class="chips" style="padding: 10px 16px 0"><button class="chip" :class="{ on: !kind }" @click="kind = ''">Todo</button><button v-for="(t, k) in KINDS" :key="k" class="chip" :class="{ on: kind === k }" @click="kind = kind === k ? '' : k">{{ t }}<template v-if="k === 'pnj'"> · {{ entries.filter(e => e.kind === 'pnj').length }}</template></button></div>
       <div class="scroll" style="padding: 0 12px 20px">
-        <p v-if="look.scene.autoWiki" class="hint">Las sugerencias se extraen de los mensajes guardados. Puedes editarlas u ocultarlas.
+        <p v-if="look.scene.autoWiki && (library?.hidden.length || entries.some(suggested))" class="hint auto-description">Las sugerencias se extraen de los mensajes guardados. Puedes editarlas u ocultarlas.
           <button v-if="library?.hidden.length" class="btn quiet" @click="attempt(hideSuggestions(game))">Recuperar ocultas ({{ library.hidden.length }})</button>
         </p>
         <section v-for="g in groups" :key="g.k"><h3 class="chap">{{ g.t }}</h3><div class="tiles"><button v-for="e in g.l" :key="e.id" class="tile" :class="{ on: at === e.id, solved: e.solved }" @click="at = e.id" @contextmenu="popup($event, options(e))"><Cover :image="e.image" :title="e.name" /><span><strong>{{ e.name }}</strong><small class="soft">{{ e.solved ? 'Resuelta' : e.text.slice(0, 70) || (suggested(e) ? (e.mentions ? 'Sugerencia · ' + e.mentions + ' mensajes' : 'PNJ de los mensajes') : auto(e) ? 'De la partida' : '') }}</small></span></button></div></section>
@@ -66,6 +72,7 @@ const marks = (s: string) => s.split(/(\x01[^\x02]*\x02)/).map((t) => ({ hit: t.
   </div>
 </template>
 <style scoped>
+.auto-description { margin: 12px 4px }
 .suggestion { margin-top: 12px; padding: 6px 12px; border-radius: 8px; background: var(--tint) }
 .wiki { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0 } .wiki.one { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.7fr) } .ix { display: flex; flex-direction: column; min-height: 0; min-width: 0 } .one .ix { border-right: 1px solid var(--line) } .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px } .one .tiles { grid-template-columns: minmax(0, 1fr) }
 .tile { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; min-width: 0 } .tile:hover { background: var(--hover) } .tile.on { background: var(--tint) } .tile .cover { width: 52px; height: 59px; border-radius: 10px; font-size: 17px } .tile span:last-child { min-width: 0 } .tile strong, .tile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .solved { opacity: .6 }

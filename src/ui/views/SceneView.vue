@@ -60,8 +60,9 @@ function put(d: PageData | null) {
   if (d.title && (p.tab.title !== d.title || p.tab.game !== d.game)) { p.tab.title = d.title; p.tab.game = d.game; saveLayout() }
 }
 const at = (id: number) => box.value?.querySelector<HTMLElement>(`#m${id}`)
-async function show(id: number, flash = false) {
+async function show(id: number, flash = false, fraction = 0) {
   await nextTick()
+  if (fraction) return visit({ id, fraction, page: 1, index: 0 })
   at(id)?.scrollIntoView({ block: 'start' })
   // content-visibility estima alturas: se corrige cuando el navegador ya ha medido.
   requestAnimationFrame(() => at(id)?.scrollIntoView({ block: 'start' }))
@@ -88,23 +89,26 @@ const dates = computed(() => {
 async function load(): Promise<void> {
   if (loading.value || jumping.value || !reading()) return
   loading.value = true
-  const scene = p.tab.scene!, want = p.tab.message, hadNew = state.games.some((g) => g.news.some((n) => n.id === scene))
+  const scene = p.tab.scene!, want = p.tab.message, fraction = p.tab.fraction, hadNew = state.games.some((g) => g.news.some((n) => n.id === scene))
   error.value = ''
   try {
     const local = await api.cachedPage(scene, undefined, want)
     if (!reading()) return
-    if (local && !pages.value.length) { put(local); want ? show(want, true) : bottom() }
+    if (local && !pages.value.length) { put(local); want ? show(want, true, fraction) : bottom() }
     const d = await api.openPage(scene, undefined, want)
     if ((local && d.page !== local.page) || (first.value && last.value && (d.page > last.value.page + 1 || d.page < first.value.page - 1))) pages.value = []
     const fresh = d.messages.find((m: Msg) => !m.leido)
     firstNew.value = fresh?.id ?? 0
     put(d)
     // Con novedades se empieza por la primera; si no, no se mueve lo que ya se estaba leyendo.
-    if (want) { if (!local) show(want, true) } else if (fresh && hadNew) show(fresh.id)
+    if (want) {
+      if (!d.messages.some(m => m.id === want)) toast('El mensaje guardado ya no está disponible.', true)
+      else if (!local || local.page !== d.page) show(want, true, fraction)
+    } else if (fresh && hadNew) show(fresh.id)
     else if (!local) { if (d.page < d.pages && reading()) { pages.value = []; put(await api.openPage(scene, d.pages)) } bottom() }
   } catch (e: any) { error.value = pages.value.length ? '' : e.message; if (pages.value.length) state.offline = e.message } finally { loading.value = false }
   fill()
-  if (p.tab.message === want) p.tab.message = undefined
+  if (p.tab.message === want) { p.tab.message = undefined; p.tab.fraction = undefined }
   else if (p.tab.message) return load()
   if (gameId.value) scenes.value = await api.localScenes(gameId.value)
 }
@@ -146,7 +150,7 @@ watch(gameId, (g) => { offS(); if (g) offS = on(`scenes:${g}`, async () => { sce
 function visible() {
   if (!reading() || loading.value || jumping.value) return
   const m = p.tab.message
-  if (m && at(m)) { show(m, true); p.tab.message = undefined; return }
+  if (m && at(m)) { show(m, true, p.tab.fraction); p.tab.message = undefined; p.tab.fraction = undefined; return }
   if (m) pages.value = []
   if (m || !pages.value.length) return void load()
   if (!pending.value) return

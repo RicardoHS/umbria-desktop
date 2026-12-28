@@ -18,13 +18,13 @@ const generations = new Map<number, number>()
 async function discover(game: number) {
   const generation = (generations.get(game) ?? 0) + 1
   generations.set(game, generation)
-  discoveries.delete(game)
+  if (!look.scene.autoWiki) discoveries.delete(game)
   if (look.scene.autoWiki) {
     const result = await api.wikiSuggestions(game).catch(() => null)
     if (!result || generations.get(game) !== generation) return
     discoveries.set(game, result)
   }
-  load(game)
+  await load(game)
 }
 export async function hideSuggestions(game: number, id?: string) {
   const hidden = id ? [...new Set([...(books.get(game)?.hidden ?? []), id])] : []
@@ -64,14 +64,16 @@ async function load(game: number) {
   const dismissed: string[] = Array.isArray(hidden) ? hidden : []
   if (loading.get(game) !== seq) return
   const data = discoveries.get(game)
+  const compare = look.scene.autoWiki && look.scene.portraits
   const stale = () => loading.get(game) !== seq
   const publish = (pixels?: Pixels) => {
     let entries = characterEntries(game, own, extra, main)
     if (data && look.scene.autoWiki) {
-      if (look.scene.portraits) attachPortraits(entries, data.faces, pixels)
-      entries = withSuggestions(entries, data.terms, dismissed)
+      entries = withSuggestions(entries, data.terms.filter(t => t.kind === 'pnj'), dismissed)
+      if (compare) attachPortraits(entries, data.faces, pixels)
+      entries = withSuggestions(entries, data.terms.filter(t => t.kind !== 'pnj'), dismissed)
     }
-    books.set(game, { entries, hidden: dismissed, match: matcher(entries) })
+    books.set(game, { entries, hidden: dismissed, match: matcher(entries.filter(e => !e.mentions || /^\p{Lu}/u.test(e.name))) })
     return entries
   }
   const entries = publish()

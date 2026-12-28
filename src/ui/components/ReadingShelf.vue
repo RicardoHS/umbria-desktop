@@ -15,7 +15,7 @@ const toggle = (key: 'recent' | 'stars') => { section.value = section.value === 
 const rows = computed(() => section.value === 'stars' ? stars.value : recent.value)
 const title = (row: Place) => props.scenes.find(s => s.id === row.scene)?.title ?? row.title
 function go(row: Place) {
-  open({ kind: 'scene', title: title(row), scene: row.scene, game: row.game, message: row.message })
+  open({ kind: 'scene', title: title(row), scene: row.scene, game: row.game, message: row.message, fraction: row.fraction })
 }
 const confirming = ref(false)
 function clear() {
@@ -33,7 +33,7 @@ function clear() {
     </div>
     <div v-if="section && rows.length" class="entries">
       <div v-for="r in rows" :key="r.message" class="row">
-        <button class="row grow item" @click="go(r)"><span class="cut">{{ title(r) }}</span><span class="grow cut soft">{{ r.author }}</span><small>{{ when(r.at) }}</small></button>
+        <button class="row grow item" @click="go(r)"><span class="grow cut">{{ title(r) }} · {{ r.author }}<small v-if="r.excerpt" class="soft cut excerpt">{{ r.excerpt }}</small></span><small>{{ when(r.at) }}</small></button>
         <button v-if="section === 'stars'" class="ico" aria-label="Quitar marcador personal" title="Quitar marcador personal" @click="attempt(star(r))"><Icon n="x" /></button>
       </div>
       <button v-if="section === 'recent'" class="btn quiet" @click="clear" @blur="confirming = false">{{ confirming ? 'Confirmar borrado' : 'Borrar historial de esta partida' }}</button>
@@ -47,6 +47,7 @@ function clear() {
 .heading strong, button[aria-expanded=true] { color: var(--accent) }
 .entries { max-height: 255px; overflow: auto; margin: 6px; border-top: 1px solid var(--line) }
 .item { padding: 10px 6px; text-align: left; border-radius: 6px }
+.excerpt { display: block; margin-top: 3px }
 .item:hover { background: var(--hover) }
 .grow { min-width: 0 }
 </style>

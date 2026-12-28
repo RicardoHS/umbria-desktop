@@ -6,10 +6,15 @@ import { attempt, state, toast } from '../lib/store'
 import Icon from './Icon.vue'
 
 /** Apuntar algo de la partida, de cero o a partir de un mensaje. Si ya hay una entrada con ese nombre, se amplía en vez de repetirla. */
-const p = defineProps<{ game: number; id?: string; kind?: 'pj' | 'pnj'; char?: number; name?: string; quote?: string; from?: { scene: number; msg: number; who: string } }>()
+const p = defineProps<{ game: number; seed?: Entry; id?: string; kind?: 'pj' | 'pnj'; char?: number; name?: string; quote?: string; from?: { scene: number; msg: number; who: string } }>()
+const emit = defineEmits<{ saved: [entry: Entry] }>()
 const e = reactive<Partial<Entry>>({ game: p.game, kind: p.kind ?? 'pista', char: p.char, name: p.name ?? '', aliases: [], text: '', refs: [] }), all = ref<Entry[]>([]), names = ref(''), into = ref(''), busy = ref(false)
 const link = (): Ref[] => (p.from ? [{ scene: p.from.scene, msg: p.from.msg, who: p.from.who, quote: p.quote }] : [])
 onMounted(async () => {
+  if (p.seed) {
+    Object.assign(e, { ...p.seed, id: undefined })
+    names.value = p.seed.aliases.join(', ')
+  }
   all.value = await api.wiki(p.game)
   const old = all.value.find(x => p.id ? x.id === p.id : p.char && x.char === p.char)
   if (old) { Object.assign(e, old); names.value = old.aliases.join(', ') }
@@ -22,7 +27,7 @@ async function save() {
   const refs = (old: Ref[] = []) => [...link().filter((r) => !old.some((o) => o.msg === r.msg)), ...old]
   const ok = await attempt(api.putEntry(target ? { ...target, text: [target.text, e.text].filter(Boolean).join('\n\n'), refs: refs(target.refs) } : { ...e, aliases: names.value.split(',').map((s) => s.trim()).filter(Boolean), refs: refs(e.refs) }))
   busy.value = false
-  if (ok) { toast('Apuntado en la enciclopedia.'); close() }
+  if (ok) { emit('saved', ok); toast('Apuntado en la enciclopedia.'); close() }
 }
 </script>
 <template>
