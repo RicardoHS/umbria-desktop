@@ -152,7 +152,7 @@ export class Backend {
     this.inflight.clear()
     this.bg = Promise.resolve()
     this.opened.clear()
-    this.indexes.clear()
+    this.indexes.clear(); this.tried.clear()
     this.pmAt = 0
     this.turnsAt = 0
     clearTimeout(this.outTimer)
@@ -486,6 +486,8 @@ export class Backend {
   private indexes = new Map<number, { progress: IndexProgress; failed: number[] }>()
   indexStatus() { return Array.from(this.indexes.values(), (x) => ({ ...x.progress })) }
 
+  /** Cuándo se intentó cada escena por última vez en automático: cambiar de pestaña no debe repetir lo que falla. */
+  private tried = new Map<number, number>()
   /** Un trabajo por partida. Solo se vuelven a pedir las escenas fallidas al reintentar. */
   indexGame(game: number, retry = false, automatic = false) {
     return this.once(`index:${game}`, async () => {
@@ -496,13 +498,14 @@ export class Backend {
       if (automatic) {
         const list = await this.scenes(game, false, true)
         signal.throwIfAborted()
-        const missing = new Set(this.db.missingScenes(game, Date.now() - 86_400_000))
+        // Lo nuevo ya lo anuncian las novedades. La revisión semanal recoge lo que no avisa: textos corregidos o borrados.
+        const missing = new Set(this.db.missingScenes(game, Date.now() - 7 * 86_400_000))
         const news = this.games().find(g => g.id === game)?.news ?? []
         for (const n of news) {
           const ts = this.db.sql.get('select max(ts) ts from messages where scene=?', n.id)?.ts ?? 0
           if (Date.parse(n.fecha) > ts) missing.add(n.id)
         }
-        ids = list.filter(s => missing.has(s.id)).map(s => s.id)
+        ids = list.filter(s => missing.has(s.id) && Date.now() - (this.tried.get(s.id) ?? 0) > 3_600_000).map(s => s.id)
         complete = list.length - ids.length
       } else ids = retry && current?.failed.length ? current.failed : (await this.scenes(game, true, true)).map((s) => s.id)
       signal.throwIfAborted()
@@ -516,6 +519,7 @@ export class Backend {
           await this.syncScene(id, game, true)
         } catch { failed.push(id) }
         if (signal.aborted || this.indexes.get(game)?.progress !== progress) return
+        this.tried.set(id, Date.now())
         progress.done++
         progress.failed = failed.length
         this.emit('indexing', { ...progress })
@@ -796,7 +800,7 @@ export class Backend {
   setPref(k: string, v: unknown) { this.db.setKv(this.prefKey(k), v); this.emit('pref', { k, v }) }
   stats() { return { ...this.db.stats(this.own('')), net: this.net.stats() } }
   clearCache() {
-    this.indexes.clear()
+    this.indexes.clear(); this.tried.clear()
     this.emit('indexReset')
     this.db.clearCache()
     return this.refreshNews()

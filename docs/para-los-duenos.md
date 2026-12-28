@@ -15,7 +15,7 @@ Un cliente de escritorio que usa vuestra API interna con la sesión de cada usua
 - Nunca hace más de 5 peticiones de datos a la vez, y solo una de ellas automática. Si vais lentos o respondéis 429 o 5xx, lo automático se para.
 - Un recorrido por 28 pantallas distintas hizo 28 peticiones de datos.
 - Guarda un comentario HTML en la descripción de las escenas que el director edita. Formato en [evaluacion.md](evaluacion.md).
-- «Descargar para buscar» recorre todas las páginas de una partida. Solo lo hace si el usuario lo pide.
+- Al abrir una partida descarga sus escenas en segundo plano, para poder buscar en ellas. Va de una en una, con al menos un segundo entre peticiones, y se detiene si vais lentos. Después solo vuelve a las que tienen novedades, y a las demás una vez por semana. Se puede apagar en Ajustes.
 
 ## Qué nos ayudaría
 1. Un campo de metadatos por escena, para no usar la descripción.

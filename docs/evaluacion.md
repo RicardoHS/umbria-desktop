@@ -47,7 +47,7 @@ Además:
 
 - Se pinta desde SQLite y después se comprueba con el servidor. Las páginas que cambian poco no se vuelven a pedir en minutos u horas, según el tipo.
 - Con el socket abierto, los avisos llegan solos: se consulta cada 5 min, o cada 15 con la ventana detrás. Sin socket, cada 1 o 5 min.
-- Al entrar en una partida o en una de sus escenas, se indexan en segundo plano todas las escenas visibles. Se reutilizan las páginas guardadas y se completan los huecos. Se vuelve a comprobar la última página ante novedades o si lleva más de un día sin revisarse. Se puede desactivar en Ajustes → Aspecto y navegación → Interfaz.
+- Al entrar en una partida o en una de sus escenas, se indexan en segundo plano todas las escenas visibles. Se reutilizan las páginas guardadas y se completan los huecos. Después solo se vuelve a las escenas con novedades, y a las demás una vez por semana, para recoger textos corregidos o borrados. Una escena que falla no se reintenta sola hasta pasada una hora. Se puede desactivar en Ajustes → Aspecto y navegación → Interfaz.
 - Las novedades fuera de esa descarga se adelantan para escenas consultadas en las dos últimas semanas. Las posiciones de partida siguen el orden de fecha e identificador entre los mensajes visibles. El símbolo ≥ indica un mínimo mientras falten páginas.
 - Ajustes enseña cuántas peticiones se han hecho en la última hora. Las imágenes y los reproductores no pasan por este control ni cuentan ahí.
 - **Leer mensajes por la API los marca como leídos.** Cuando la aplicación los descarga por su cuenta, restaura después la marca (`set-marcador`). La restauración pendiente se guarda en disco por si se cierra antes, y se anula si el usuario abre la escena mientras tanto.

@@ -91,9 +91,31 @@ it('la indexación automática completa la partida, restaura el primer pendiente
   expect(web.log).toEqual(before)
   b.db.sql.run('delete from pages where scene=7 and page=1')
   await b.indexGame(1, false, true)
+  await vi.advanceTimersByTimeAsync(5_000)
+  expect(web.log).toEqual(before) // recién intentada: no se insiste
+  await vi.advanceTimersByTimeAsync(3_600_000)
+  await b.indexGame(1, false, true)
   await vi.advanceTimersByTimeAsync(10_000)
   expect(b.db.missingScenes(1)).toEqual([])
   expect(web.unreadFrom).toBe(129)
+})
+
+it('una partida ya descargada solo se revisa donde hay novedades, y entera una vez por semana', async () => {
+  vi.useFakeTimers()
+  const web = new FakeUmbria(), b = new Backend(memorySql(), web.transport, () => {})
+  const scenes = () => web.log.filter(l => l.includes('/mensajes')).length, DAY = 86_400_000
+  const visit = async () => { const n = scenes(); await b.indexGame(1, false, true); await vi.advanceTimersByTimeAsync(10_000); return scenes() - n }
+  web.add(25)
+  expect(await visit()).toBeGreaterThan(0)
+  await vi.advanceTimersByTimeAsync(2 * DAY)
+  expect(await visit()).toBe(0)
+  b.db.setKv('games', [{ id: 1, title: 'P', unread: 1, news: [{ id: 7, title: 'Taberna', cantidad: 1, fecha: new Date().toISOString() }] }])
+  expect(await visit()).toBeGreaterThan(0)
+  b.db.setKv('games', [{ id: 1, title: 'P', unread: 0, news: [] }])
+  await vi.advanceTimersByTimeAsync(6 * DAY)
+  expect(await visit()).toBe(0)
+  await vi.advanceTimersByTimeAsync(2 * DAY)
+  expect(await visit()).toBeGreaterThan(0)
 })
 
 it('la enciclopedia añade PNJ visibles y conserva las notas aunque se use un alias', () => {
