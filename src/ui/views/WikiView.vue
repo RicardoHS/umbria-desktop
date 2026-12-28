@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import type { Hit } from '../../core/types'
+import { KINDS, type Entry, type WikiKind } from '../../core/wiki'
+import Cover from '../components/Cover.vue'
+import Face from '../components/Face.vue'
+import Icon from '../components/Icon.vue'
+import { api } from '../lib/api'
+import { popup, type Items } from '../lib/menu'
+import { attempt, open, state, toast, type Tab } from '../lib/store'
+import { fold, when } from '../lib/util'
+import { book } from '../lib/wiki'
+
+/** Lo que se sabe de una partida: personajes, lugares, pistas… enlazado con los mensajes donde aparece. Vive en este equipo y no se envía a la web. */
+const p = defineProps<{ tab: Tab; active: boolean }>()
+const game = computed(() => p.tab.game!), q = ref(''), kind = ref<WikiKind | ''>(''), at = ref(p.tab.q ?? ''), hits = ref<Hit[]>([]), sure = ref('')
+const entries = computed(() => book(game.value)?.entries ?? []), one = computed(() => entries.value.find((e) => e.id === at.value))
+watch(() => p.tab.q, (v) => { if (v) { at.value = v; p.tab.q = undefined } }, { immediate: true })
+const shown = computed(() => entries.value.filter((e) => (!kind.value || e.kind === kind.value) && (!q.value || fold(`${e.name} ${e.aliases.join(' ')} ${e.text}`).includes(fold(q.value)))))
+const groups = computed(() => (Object.keys(KINDS) as WikiKind[]).map((k) => ({ k, t: KINDS[k], l: shown.value.filter((e) => e.kind === k).sort((a, b) => Number(!!a.solved) - Number(!!b.solved) || a.name.localeCompare(b.name, 'es')) })).filter((g) => g.l.length))
+// Dónde aparece: sale del buscador local, sin tener que apuntar cada mensaje.
+watch(one, async (e) => { hits.value = []; sure.value = ''; if (e) { const r = await api.search({ q: `"${e.name}"`, game: game.value, order: 'new', limit: 40 }); if (one.value?.id === e.id) hits.value = r.hits } }, { immediate: true })
+const auto = (e: Entry) => e.id.startsWith('pj-')
+// Un personaje que solo se conocía por la web pasa a ser una entrada propia al escribir en ella.
+async function edit(e: Entry) {
+  if (auto(e)) { const x = await attempt(api.putEntry({ ...e, id: undefined, aliases: e.aliases })); if (!x) return; at.value = x.id; state.entry = { game: game.value, id: x.id } } else state.entry = { game: game.value, id: e.id }
+}
+async function drop(e: Entry) { if (sure.value !== e.id) { sure.value = e.id; return } await attempt(api.dropEntry(e.id)); at.value = ''; toast('Entrada borrada.') }
+const goto = (r: { scene: number; msg: number }, bg = false) => open({ kind: 'scene', scene: r.scene, game: game.value, title: 'Escena', message: r.msg }, bg)
+const options = (e: Entry): Items => [{ t: 'Editar', i: 'edit', run: () => edit(e) }, { t: 'Buscar en los mensajes', i: 'search', run: () => open({ kind: 'search', game: game.value, title: `Buscar · ${e.name}`, q: `"${e.name}"` }) }, !auto(e) && { t: 'Borrar…', i: 'trash', danger: true, run: () => { at.value = e.id; sure.value = e.id } }]
+const marks = (s: string) => s.split(/(\x01[^\x02]*\x02)/).map((t) => ({ hit: t.startsWith('\x01'), t: t.replace(/[\x01\x02]/g, '') }))
+</script>
+<template>
+  <div class="wiki" :class="{ one }">
+    <div class="ix"><div class="bar"><input v-model="q" class="field" placeholder="Buscar en la enciclopedia" aria-label="Buscar en la enciclopedia" /><button class="btn main" @click="state.entry = { game }"><Icon n="plus" />Apuntar</button></div>
+      <div class="chips" style="padding: 10px 16px 0"><button class="chip" :class="{ on: !kind }" @click="kind = ''">Todo</button><button v-for="(t, k) in KINDS" :key="k" class="chip" :class="{ on: kind === k }" @click="kind = kind === k ? '' : k">{{ t }}</button></div>
+      <div class="scroll" style="padding: 0 12px 20px">
+        <section v-for="g in groups" :key="g.k"><h3 class="chap">{{ g.t }}</h3><div class="tiles"><button v-for="e in g.l" :key="e.id" class="tile" :class="{ on: at === e.id, solved: e.solved }" @click="at = e.id" @contextmenu="popup($event, options(e))"><Cover :image="e.image" :title="e.name" /><span><strong>{{ e.name }}</strong><small class="soft">{{ e.solved ? 'Resuelta' : e.text.slice(0, 70) || (auto(e) ? 'De la partida' : '') }}</small></span></button></div></section>
+        <p v-if="!groups.length" class="empty"><template v-if="q || kind">Nada con ese filtro.</template><template v-else><h2>Una enciclopedia de tu partida</h2>Apunta lugares, pistas o personajes. Desde cualquier mensaje, con el botón derecho, queda enlazado a donde lo leíste.</template></p>
+      </div></div>
+    <article v-if="one" class="scroll en"><div class="hd"><button class="ico bk" title="Volver a la lista" aria-label="Volver a la lista" @click="at = ''"><Icon n="back" /></button><button :disabled="!one.image" @click="state.image = one.image!"><Cover :image="one.image" :title="one.name" /></button><div class="grow"><h1>{{ one.name }}</h1><p class="soft">{{ KINDS[one.kind] }}{{ one.aliases.length ? ` · ${one.aliases.join(', ')}` : '' }}{{ one.solved ? ' · Resuelta' : '' }}</p></div>
+        <button class="btn" @click="edit(one)"><Icon n="edit" />Editar</button><button v-if="!auto(one)" class="btn quiet danger" @click="drop(one)">{{ sure === one.id ? 'Pulsa otra vez para borrar' : 'Borrar' }}</button></div>
+      <p v-if="one.text" class="prose tx">{{ one.text }}</p><p v-else class="hint">Aún no has escrito nada aquí.</p>
+      <template v-if="one.refs.length"><h2>Lo que apuntaste</h2><button v-for="r in one.refs" :key="r.msg" class="rf" @click="goto(r, $event.ctrlKey)"><span class="prose small">{{ r.quote ? `«${r.quote}»` : 'Ir al mensaje' }}</span><small class="soft">{{ r.who }}</small></button></template>
+      <template v-if="hits.length"><h2>Dónde aparece</h2><button v-for="h in hits" :key="h.id" class="rf hit" @click="goto({ scene: h.scene, msg: h.id }, $event.ctrlKey)"><Face :src="h.face" :name="h.author" /><span><small class="soft">{{ h.author }} en {{ h.sceneTitle }} · {{ when(h.ts) }}</small><span class="prose small"><template v-for="(m, i) in marks(h.snippet)" :key="i"><mark v-if="m.hit">{{ m.t }}</mark><template v-else>{{ m.t }}</template></template></span></span></button></template>
+    </article>
+  </div>
+</template>
+<style scoped>
+.wiki { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0 } .wiki.one { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.7fr) } .ix { display: flex; flex-direction: column; min-height: 0; min-width: 0 } .one .ix { border-right: 1px solid var(--line) } .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px } .one .tiles { grid-template-columns: minmax(0, 1fr) }
+.tile { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; min-width: 0 } .tile:hover { background: var(--hover) } .tile.on { background: var(--tint) } .tile .cover { width: 52px; height: 59px; border-radius: 10px; font-size: 17px } .tile span:last-child { min-width: 0 } .tile strong, .tile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .solved { opacity: .6 }
+.en { padding: 26px 30px 50px } .hd { display: flex; gap: 18px; align-items: center; flex-wrap: wrap } .hd .cover { width: 116px; height: 132px; border-radius: 14px; font-size: 38px } .hd h1 { font: 700 26px/1.2 var(--read) } .bk { display: none } .tx { white-space: pre-wrap; margin: 20px 0 } h2 { font-size: 15px; margin: 26px 0 8px } .rf { display: block; width: 100%; padding: 10px 12px; margin: 0 -12px; border-radius: 10px } .rf:hover { background: var(--hover) } .rf .prose { display: block } .hit { display: flex; gap: 12px } .hit .face { width: 40px; height: 46px; border-radius: 9px; font-size: 13px } mark { border-radius: 3px; font-weight: 600 }
+@container view (max-width: 760px) { .wiki.one { grid-template-columns: minmax(0, 1fr) } .one .ix { display: none } .bk { display: inline-grid } .en { padding: 18px } }
+</style>

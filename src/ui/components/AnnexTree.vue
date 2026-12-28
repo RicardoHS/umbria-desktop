@@ -1,0 +1,84 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { act, api } from '../lib/api'
+import { folders, rootId, rows, TYPES, type Node } from '../lib/play-annex'
+import { attempt, toast, useCached } from '../lib/store'
+import { fold } from '../lib/util'
+import AnnexFolder from './AnnexFolder.vue'
+import AnnexItem from './AnnexItem.vue'
+import Icon from './Icon.vue'
+import PlayAsk from './PlayAsk.vue'
+
+const p = defineProps<{ game: number; active: boolean }>()
+const root = ref(0), error = ref(''), q = ref(''), opened = ref(new Set<number>()), sel = ref<Node | null>(null), create = ref<{ folder: number; type: string } | null>(null), form = ref<any>(null), sub = ref<{ folder: number; title: string } | null>(null), busy = ref(false), item = ref<any>(null), wait = ref<(() => void) | null>(null)
+const index = useCached(() => (root.value ? `/info/ppal/${root.value}?vista=indice` : null), 60_000), meta = useCached(() => (root.value ? `/info/ppal/${root.value}?vista=lista` : null), 3_600_000), top = computed<any[]>(() => index.data.value?.carpetas ?? [])
+// El árbol viene sin saber quién mira: eso está en la otra lectura, que cambia muy poco.
+const gm = computed(() => !!meta.data.value?.director), people = computed(() => meta.data.value?.personajes ?? []), dest = computed(() => folders(top.value))
+const list = computed(() => rows(top.value, opened.value, q.value.trim() ? (t) => fold(t).includes(fold(q.value.trim())) : undefined))
+const cur = computed(() => (sel.value ? rows(top.value, new Set(), () => true).find((x) => x.kind === sel.value!.kind && x.id === sel.value!.id) ?? null : null))
+const can = (n: Node | null) => !!(n && (n.kind === 'item' ? n.parent : n.data)?.puede_editar)
+async function start() {
+  error.value = ''
+  try {
+    // El número no cambia nunca: se busca una vez y se recuerda.
+    const key = `annexRoot:${p.game}`, known = await api.pref(key)
+    root.value = known || rootId(await api.html(`/partidas/jugar/${p.game}`, 86_400_000))
+    if (!root.value) throw new Error('Esta partida no tiene anexos a los que puedas entrar.')
+    if (!known) api.setPref(key, root.value)
+    await Promise.all([index.load(), meta.load()])
+    if (top.value.length < 6) top.value.forEach((f) => opened.value.add(f.id))
+  } catch (e: any) { error.value = e.message }
+}
+let left = 0, begun = false
+watch(() => p.active, (v) => { if (!v) left = Date.now(); else if (!begun) { begun = true; start() } else if (root.value && Date.now() - left > 60_000) index.load() }, { immediate: true })
+const refresh = async () => { const d = await attempt(api.fresh(`/info/ppal/${root.value}?vista=indice`)); if (d) index.data.value = d }
+/** Cambiar de anexo con algo escrito pide confirmación: el texto no se pierde por un clic. */
+const leave = (go: () => void) => { if (item.value?.dirty?.()) wait.value = go; else go() }
+const pick = (n: Node) => leave(() => { create.value = null; sel.value = n; if (n.kind === 'folder') { const s = new Set(opened.value); if (s.has(n.id)) s.delete(n.id); else s.add(n.id); opened.value = s } })
+const add = (folder: number, type: string) => leave(() => { sel.value = null; create.value = { folder, type } })
+async function run(f: () => Promise<any>, ok = '') { if (busy.value) return; busy.value = true; const r = await attempt(f().then((x) => x ?? true)); busy.value = false; if (r) { if (ok) toast(ok); await refresh() } return r }
+async function saved(i: any) { const made = !!create.value, folder = create.value?.folder; create.value = null; await refresh(); if (made && folder) { opened.value = new Set(opened.value).add(folder); sel.value = { kind: 'item', id: i.id } as Node } }
+async function move(n: Node, d: number) {
+  if (!n.parent) return run(() => act('play.moveFolder', n.id, d))
+  const all = rows(top.value, new Set(), () => true).filter((x) => x.parent?.id === n.parent.id), i = all.findIndex((x) => x.kind === n.kind && x.id === n.id), to = all[i + d]
+  if (to) await run(() => act('play.orderAnnex', n.kind === 'item' ? 'item' : 'carpeta', n.id, `${to.kind}:${to.id}`, d < 0 ? 'antes' : 'despues'))
+}
+const moveTo = (n: Node, e: Event) => { const to = Number((e.target as HTMLSelectElement).value); if (to) run(() => act('play.bulkItems', root.value, 'mover', [n.id], to), 'Anexo movido.') }
+const kill = async (n: Node) => { if (await run(() => (n.kind === 'item' ? act('play.delItem', n.id) : act('play.delFolder', root.value, n.id)), 'Borrado.')) sel.value = null }
+const newRoot = () => { form.value = { id: 0, info_id: root.value, activa: true, titulo: '', publica: false, vips: false, destinatarios: [], administradores: [], primaria: true } }
+async function makeSub() { const s = sub.value!; if (await run(() => act('play.newItem', s.folder, { type: 'C', title: s.title.trim(), value: s.title.trim() }), 'Carpeta creada.')) { opened.value = new Set(opened.value).add(s.folder); sub.value = null } }
+/** Una carpeta privada limita todo lo que cuelga de ella. */
+const limited = (id: number) => { let n = rows(top.value, new Set(), () => true).find((x) => x.kind === 'folder' && x.id === id); while (n?.parent) { if (!n.parent.publica) return true; const pid: number = n.parent.id; n = rows(top.value, new Set(), () => true).find((x) => x.kind === 'folder' && x.id === pid) } return false }
+</script>
+<template>
+  <p v-if="error || (index.error.value && !index.data.value)" class="empty">{{ error || index.error.value }}<br /><button class="btn" @click="start">Reintentar</button></p>
+  <p v-else-if="!index.data.value" class="empty">Cargando anexos…</p>
+  <div v-else class="ax">
+    <nav aria-label="Anexos">
+      <div class="row"><input v-model="q" class="field grow" type="search" placeholder="Buscar por título" aria-label="Buscar anexos" /><button v-if="meta.data.value?.puede_editar" class="ico" title="Nueva carpeta" aria-label="Nueva carpeta" @click="newRoot"><Icon n="plus" /></button></div>
+      <ul role="tree"><li v-for="n in list" :key="n.kind + n.id" role="none"><button class="sc" role="treeitem" :aria-expanded="n.kind === 'folder' ? opened.has(n.id) : undefined" :aria-selected="sel?.id === n.id && sel?.kind === n.kind" :class="{ on: sel?.id === n.id && sel?.kind === n.kind, fo: n.kind === 'folder' }" :style="{ paddingLeft: `${8 + n.depth * 14}px` }" @click="pick(n)">
+        <span v-if="n.kind === 'folder'" class="ar" :class="{ dn: opened.has(n.id) || q }"><Icon n="next" /></span><Icon v-else :n="TYPES[n.data.tipo]?.icon ?? 'book'" /><span class="grow cut">{{ n.data.titulo || 'Sin título' }}</span><small v-if="n.kind === 'folder' && !n.data.publica" title="Solo para algunas personas">Privada</small></button></li></ul>
+      <p v-if="!list.length" class="soft" style="padding: 12px">{{ q ? 'Ningún anexo con ese título.' : 'Todavía no hay anexos.' }}</p>
+    </nav>
+    <div class="scroll pane">
+      <div v-if="wait" class="note row"><span class="grow">Tienes cambios sin guardar.</span><button class="btn danger" @click="wait(); wait = null">Descartarlos</button><button class="btn" @click="wait = null">Seguir editando</button></div>
+      <AnnexItem v-if="create" ref="item" :id="0" :game="game" :create="create" :gm="gm" :people="people" @saved="saved" @cancel="create = null" />
+      <AnnexItem v-else-if="cur?.kind === 'item'" ref="item" :key="cur.id" :id="cur.id" :game="game" :can-edit="can(cur)" :gm="gm" :people="people" @saved="saved">
+        <template v-if="can(cur)"><button class="ico" title="Subir" aria-label="Subir" :disabled="busy || cur.first" @click="move(cur, -1)">↑</button><button class="ico" title="Bajar" aria-label="Bajar" :disabled="busy || cur.last" @click="move(cur, 1)">↓</button>
+          <select class="field mv" aria-label="Mover a otra carpeta" :disabled="busy" value="" @change="moveTo(cur, $event)"><option value="">Mover a…</option><option v-for="d in dest.filter((x) => x.id !== cur!.parent?.id)" :key="d.id" :value="d.id">{{ d.name }}</option></select><PlayAsk icon-only label="Borrar anexo" ask="¿Borrar este anexo?" yes="Borrar" :disabled="busy" @yes="kill(cur)" /></template>
+      </AnnexItem>
+      <template v-else-if="cur">
+        <div class="row hd"><h2 class="grow">{{ cur.data.titulo }}</h2><template v-if="can(cur)"><button class="ico" title="Subir" aria-label="Subir" :disabled="busy || cur.first" @click="move(cur, -1)">↑</button><button class="ico" title="Bajar" aria-label="Bajar" :disabled="busy || cur.last" @click="move(cur, 1)">↓</button><button class="btn" @click="form = cur.data"><Icon n="edit" />Nombre y permisos</button></template><PlayAsk v-if="gm" icon-only label="Borrar carpeta" ask="¿Borrar la carpeta y todo lo que contiene?" yes="Borrar" :disabled="busy" @yes="kill(cur)" /></div>
+        <p class="soft">{{ cur.data.publica ? 'Carpeta pública' : 'Carpeta privada' }} · {{ cur.data.items?.length ?? 0 }} {{ cur.data.items?.length === 1 ? 'anexo' : 'anexos' }}</p>
+        <template v-if="can(cur) && !cur.data.grupo_ficha"><h3>Añadir aquí</h3><div class="chips"><button v-for="k in ['T', 'I', 'F', 'ME', 'P', 'AR']" :key="k" class="btn" @click="add(cur.id, k)"><Icon :n="TYPES[k].icon" />{{ TYPES[k].name }}</button><button class="btn" @click="sub = { folder: cur.id, title: '' }"><Icon n="grid" />Carpeta</button></div>
+          <form v-if="sub?.folder === cur.id" class="row" style="margin-top: 12px" @submit.prevent="makeSub"><input v-model="sub.title" class="field" style="max-width: 320px" maxlength="250" placeholder="Nombre de la carpeta" aria-label="Nombre de la carpeta" required /><button class="btn main" :disabled="busy">Crear</button><button type="button" class="btn quiet" @click="sub = null">Cancelar</button></form></template>
+      </template>
+      <p v-else class="empty">Elige un anexo para leerlo.</p>
+    </div>
+    <AnnexFolder v-if="form" :root="root" :folder="form" :people="people" :inherited="form.id ? limited(form.id) : false" @close="form = null" @done="form = null; refresh()" />
+  </div>
+</template>
+<style scoped>
+.ax { display: grid; grid-template-columns: 270px minmax(0, 1fr); flex: 1; min-height: 0 } nav { border-right: 1px solid var(--line); overflow-y: auto; padding: 12px 8px; min-height: 0 } ul { list-style: none; margin: 10px 0 0; padding: 0 } .fo { color: var(--text); font-weight: 600 } .ar { display: grid; transition: transform .12s } .ar.dn { transform: rotate(90deg) } .sc svg { width: 15px; height: 15px }
+.pane { padding: 22px 28px 60px } .pane > * { max-width: 780px } .hd { flex-wrap: wrap } .hd h2 { font-size: 18px; flex: 1 1 240px; overflow-wrap: anywhere } .pane h3 { font-size: 14px; margin: 20px 0 8px } .mv { width: 116px }
+</style>

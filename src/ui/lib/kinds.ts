@@ -1,0 +1,2 @@
+import type { Kind } from './store'
+export const ICON: Record<Kind, string> = { home: 'home', scene: 'edit', game: 'book', search: 'search', inbox: 'mail', forum: 'forum', topic: 'forum', finder: 'compass', chat: 'chat', web: 'out', settings: 'gear', explore: 'grid', account: 'user', config: 'gear', sheets: 'cards', combat: 'sword', decks: 'cards', annex: 'image', board: 'map', autorol: 'spark', autoplay: 'spark', autoedit: 'edit', read: 'text', user: 'user', gameinfo: 'eye', wiki: 'wiki', export: 'down' }

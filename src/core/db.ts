@@ -1,0 +1,231 @@
+import type { Draft, Hit, Msg, Scene, Sql } from './types'
+import { plain } from './html'
+
+const SCHEMA = `
+create table if not exists kv(k text primary key, v text not null, ts integer not null);
+create table if not exists scenes(
+  id integer primary key, game integer not null, title text not null, kind text not null, pos integer not null,
+  descr text not null, meta text not null, can_edit integer not null,
+  pages integer not null default 0, total integer not null default 0, info text);
+create index if not exists scenes_game on scenes(game, pos);
+create table if not exists messages(
+  id integer primary key, scene integer not null, game integer not null, page integer not null, idx integer not null,
+  author text not null, char_id integer, ts integer not null, text text not null, json text not null);
+create index if not exists messages_scene on messages(scene, page, idx);
+create table if not exists pages(scene integer, page integer, ts integer not null, primary key(scene, page));
+create virtual table if not exists messages_fts using fts5(text, author, content='messages', content_rowid='id',
+  tokenize="unicode61 remove_diacritics 2");
+create trigger if not exists m_ai after insert on messages begin
+  insert into messages_fts(rowid, text, author) values (new.id, new.text, new.author); end;
+create trigger if not exists m_ad after delete on messages begin
+  insert into messages_fts(messages_fts, rowid, text, author) values ('delete', old.id, old.text, old.author); end;
+create trigger if not exists m_au after update of text, author on messages begin
+  insert into messages_fts(messages_fts, rowid, text, author) values ('delete', old.id, old.text, old.author);
+  insert into messages_fts(rowid, text, author) values (new.id, new.text, new.author); end;
+create table if not exists drafts(
+  k text primary key, game integer, scene integer, msg integer, title text, data text not null, updated integer not null);
+create table if not exists draft_versions(k text, data text not null, ts integer not null);
+create index if not exists dv on draft_versions(k, ts);
+create table if not exists docs(k text primary key, type text not null, game integer not null, data text not null, updated integer not null, deleted integer not null default 0);
+create index if not exists docs_type on docs(type, game);
+create table if not exists outbox(id integer primary key autoincrement, owner integer not null, title text not null, args text not null, at integer not null, state text not null, error text not null default '', tried integer not null default 0);
+create table if not exists marks(scene integer primary key, message integer);
+`
+
+export interface SearchQuery { q: string; game?: number; scene?: number; author?: string; from?: number; to?: number; limit?: number; offset?: number; order?: 'rank' | 'new' | 'old' }
+
+/** Convierte lo que escribe el usuario en una consulta FTS segura: cada palabra es un prefijo y "así" una frase. */
+export function ftsQuery(q: string): string {
+  const out: string[] = []
+  for (const m of q.matchAll(/"([^"]+)"|(\S+)/g)) {
+    const words = (m[1] ?? m[2]).match(/[\p{L}\p{N}]+/gu)
+    if (!words) continue
+    out.push(m[1] ? `"${words.join(' ')}"` : words.map((w) => `"${w}"*`).join(' '))
+  }
+  return out.join(' ')
+}
+
+export class Db {
+  constructor(readonly sql: Sql) {
+    sql.exec(SCHEMA)
+  }
+  tx<T>(fn: () => T): T {
+    this.sql.exec('begin')
+    try {
+      const r = fn()
+      this.sql.exec('commit')
+      return r
+    } catch (e) {
+      this.sql.exec('rollback')
+      throw e
+    }
+  }
+
+  kv<T = any>(k: string): { v: T; ts: number } | undefined {
+    const r = this.sql.get('select v, ts from kv where k=?', k)
+    return r && { v: JSON.parse(r.v), ts: r.ts }
+  }
+  /** Devuelve true si el valor ha cambiado. */
+  setKv(k: string, v: unknown, ts = Date.now()): boolean {
+    const s = JSON.stringify(v ?? null)
+    const old = this.sql.get('select v from kv where k=?', k)
+    this.sql.run('insert into kv values(?,?,?) on conflict(k) do update set v=excluded.v, ts=excluded.ts', k, s, ts)
+    return old?.v !== s
+  }
+  delKv(k: string) { this.sql.run('delete from kv where k=?', k) }
+
+  scenes(game: number): Scene[] {
+    return this.sql.all(
+      `select s.*, (select min(ts) from messages m where m.scene=s.id) first, (select max(ts) from messages m where m.scene=s.id) last
+       from scenes s where game=? order by pos`, game).map((r) => this.scene(r))
+  }
+  sceneById(id: number): Scene | undefined {
+    const r = this.sql.get('select *, null first, null last from scenes where id=?', id)
+    return r && this.scene(r)
+  }
+  private scene = (r: any): Scene => ({
+    id: r.id, game: r.game, title: r.title, kind: r.kind, pos: r.pos, desc: r.descr, meta: JSON.parse(r.meta),
+    canEdit: !!r.can_edit, count: r.total, first: r.first ?? undefined, last: r.last ?? undefined,
+  })
+  /** Sustituye la lista de escenas de una partida. Las que ya no existen se borran con sus mensajes. */
+  putScenes(game: number, list: Scene[]): boolean {
+    const sig = () => JSON.stringify(this.sql.all('select id,title,kind,pos,descr,meta,can_edit from scenes where game=? order by id', game))
+    const before = sig()
+    this.tx(() => {
+      const ids = new Set(list.map((s) => s.id))
+      for (const s of this.sql.all('select id from scenes where game=?', game)) if (!ids.has(s.id)) this.dropScene(s.id)
+      for (const s of list)
+        this.sql.run(
+          `insert into scenes(id,game,title,kind,pos,descr,meta,can_edit) values(?,?,?,?,?,?,?,?)
+           on conflict(id) do update set game=excluded.game,title=excluded.title,kind=excluded.kind,pos=excluded.pos,
+           descr=excluded.descr,meta=excluded.meta,can_edit=excluded.can_edit`,
+          s.id, game, s.title, s.kind, s.pos, s.desc, JSON.stringify(s.meta), s.canEdit ? 1 : 0)
+    })
+    return before !== sig()
+  }
+  dropScene(id: number) {
+    this.sql.run('delete from messages where scene=?', id)
+    this.sql.run('delete from pages where scene=?', id)
+    this.sql.run('delete from scenes where id=?', id)
+  }
+
+  pageInfo(scene: number) {
+    return this.sql.get('select pages, total, info, game, title from scenes where id=?', scene)
+  }
+  cachedPages(scene: number): Map<number, number> {
+    return new Map(this.sql.all('select page, ts from pages where scene=?', scene).map((r) => [r.page, r.ts]))
+  }
+  pageMessages(scene: number, page: number): Msg[] {
+    return this.sql.all('select json from messages where scene=? and page=? order by idx', scene, page).map((r) => JSON.parse(r.json))
+  }
+  /**
+   * Guarda una página tal como la da el servidor.
+   * `onlyAppended` es false si algún mensaje conocido cambió de sitio: las páginas anteriores pueden estar desfasadas.
+   */
+  putPage(scene: number, game: number, page: number, meta: any, msgs: Msg[]): { changed: boolean; onlyAppended: boolean } {
+    const old = this.sql.all('select id, json from messages where scene=? and page=? order by idx', scene, page)
+    const known = this.cachedPages(scene).has(page)
+    const same = old.length === msgs.length && old.every((o, i) => o.id === msgs[i].id && o.json === JSON.stringify(msgs[i]))
+    const onlyAppended = !known || old.every((o, i) => o.id === msgs[i]?.id)
+    this.tx(() => {
+      if (!same) {
+        const ids = new Set(msgs.map((m) => m.id))
+        for (const o of old) if (!ids.has(o.id)) this.sql.run('delete from messages where id=?', o.id)
+        msgs.forEach((m, i) =>
+          this.sql.run(
+            `insert into messages(id,scene,game,page,idx,author,char_id,ts,text,json) values(?,?,?,?,?,?,?,?,?,?)
+             on conflict(id) do update set scene=excluded.scene,game=excluded.game,page=excluded.page,idx=excluded.idx,
+             author=excluded.author,char_id=excluded.char_id,ts=excluded.ts,text=excluded.text,json=excluded.json`,
+            m.id, scene, game, page, i, m.emisor?.nombre ?? '', m.emisor?.id_personaje ?? null, Math.round(m.fecha * 1000), plain(m.texto), JSON.stringify(m)))
+      }
+      this.sql.run('delete from messages where scene=? and page>?', scene, meta.pages)
+      this.sql.run('delete from pages where scene=? and page>?', scene, meta.pages)
+      this.sql.run('insert into pages values(?,?,?) on conflict do update set ts=excluded.ts', scene, page, Date.now())
+      this.sql.run(
+        `insert into scenes(id,game,title,kind,pos,descr,meta,can_edit) values(?,?,?,'J',9999,'','{}',0) on conflict(id) do nothing`,
+        scene, game, meta.escena.title)
+      this.sql.run('update scenes set pages=?, total=?, info=? where id=?', meta.pages, meta.messages, JSON.stringify(meta), scene)
+    })
+    return { changed: !same, onlyAppended }
+  }
+  dropMessage(id: number) { this.sql.run('delete from messages where id=?', id) }
+
+  search(s: SearchQuery): { hits: Hit[]; ms: number } {
+    const t = performance.now()
+    const match = ftsQuery(s.q), w: string[] = [], p: any[] = []
+    const add = (cond: string, v: unknown) => { if (v) { w.push(cond); p.push(v) } }
+    add('messages_fts match ?', match)
+    add('m.game=?', s.game); add('m.scene=?', s.scene); add('m.author=?', s.author); add('m.ts>=?', s.from); add('m.ts<=?', s.to)
+    // Sin palabras ni otro filtro que la partida no hay nada que buscar.
+    if (!match && !s.author && !s.scene && !s.from && !s.to) return { hits: [], ms: 0 }
+    const order = s.order === 'old' ? 'm.ts' : s.order === 'new' || !match ? 'm.ts desc' : 'rank'
+    const rows = this.sql.all(
+      `select m.id, m.scene, m.game, m.author, m.ts, sc.title st, json_extract(m.json, '$.emisor.url') face,
+         ${match ? "snippet(messages_fts, 0, char(1), char(2), '…', 18)" : 'substr(m.text, 1, 220)'} sn
+       from ${match ? 'messages_fts join messages m on m.id=messages_fts.rowid' : 'messages m'} left join scenes sc on sc.id=m.scene
+       where ${w.join(' and ')} order by ${order} limit ? offset ?`, ...p, s.limit ?? 60, s.offset ?? 0)
+    const names = new Map<number, string>()
+    const name = (g: number) => names.get(g) ?? (names.set(g, this.kv(`game:${g}`)?.v?.title ?? ''), names.get(g)!)
+    return {
+      hits: rows.map((r) => ({ id: r.id, scene: r.scene, game: r.game, author: r.author, ts: r.ts, sceneTitle: r.st ?? '', gameTitle: name(r.game), snippet: r.sn, face: r.face ?? '' })),
+      ms: performance.now() - t,
+    }
+  }
+  authors(game?: number): string[] {
+    return this.sql.all(`select author, count(*) n from messages ${game ? 'where game=?' : ''} group by author order by n desc limit 200`, ...(game ? [game] : [])).map((r) => r.author)
+  }
+
+  drafts(prefix = ''): Draft[] {
+    return this.sql.all('select * from drafts where k like ? order by updated desc', prefix + '%').map((r) => ({ key: r.k, game: r.game, scene: r.scene, msg: r.msg, title: r.title, data: JSON.parse(r.data), updated: r.updated }))
+  }
+  draft(k: string): Draft | undefined { return this.drafts().find((d) => d.key === k) }
+  putDraft(d: Omit<Draft, 'updated'>, now = Date.now()) {
+    const data = JSON.stringify(d.data)
+    this.tx(() => {
+      this.sql.run('insert into drafts values(?,?,?,?,?,?,?) on conflict(k) do update set title=excluded.title, data=excluded.data, updated=excluded.updated',
+        d.key, d.game, d.scene, d.msg, d.title, data, now)
+      // Una versión por minuto como mucho, y se conservan las 40 últimas.
+      const last = this.sql.get('select ts, data from draft_versions where k=? order by ts desc limit 1', d.key)
+      if (!last || (now - last.ts > 60_000 && last.data !== data)) this.sql.run('insert into draft_versions values(?,?,?)', d.key, data, now)
+      this.sql.run('delete from draft_versions where k=? and ts not in (select ts from draft_versions where k=? order by ts desc limit 40)', d.key, d.key)
+    })
+  }
+  keepVersion(k: string, data: unknown) { this.sql.run('insert into draft_versions values(?,?,?)', k, JSON.stringify(data), Date.now()) }
+  draftVersions(k: string) {
+    return this.sql.all('select data, ts from draft_versions where k=? order by ts desc', k).map((r) => ({ data: JSON.parse(r.data), ts: r.ts }))
+  }
+  /** El texto pasa al historial antes de borrar el borrador, por si hay que recuperarlo. */
+  dropDraft(k: string) {
+    this.tx(() => {
+      const d = this.sql.get('select data from drafts where k=?', k)
+      if (d) this.sql.run('insert into draft_versions values(?,?,?)', k, d.data, Date.now())
+      this.sql.run('delete from drafts where k=?', k)
+    })
+  }
+
+  // ---------- documentos propios (enciclopedia) y rastro de lo borrado, para poder sincronizarlos ----------
+  doc(k: string) { return this.sql.get('select * from docs where k=?', k) }
+  docs(type: string, prefix: string, game?: number) { return this.sql.all(`select * from docs where type=? and k like ? ${game ? 'and game=?' : ''} order by updated desc`, type, prefix + '%', ...(game ? [game] : [])) }
+  putDoc(k: string, type: string, game: number, data: unknown, updated = Date.now(), deleted = false) {
+    this.sql.run('insert into docs values(?,?,?,?,?,?) on conflict(k) do update set data=excluded.data, game=excluded.game, updated=excluded.updated, deleted=excluded.deleted', k, type, game, JSON.stringify(data ?? null), updated, deleted ? 1 : 0)
+  }
+
+  stats(prefix = '') {
+    return this.sql.get('select (select count(*) from messages) messages, (select count(*) from scenes) scenes, (select count(*) from drafts where k like ?) drafts', prefix + '%')
+  }
+  /** Vacía la copia de datos del servidor. Los borradores, la cola de envíos, la enciclopedia y las preferencias no se tocan. */
+  clearCache(scope: 'cache' | 'logout' = 'cache') {
+    this.tx(() => {
+      for (const t of ['messages', 'pages', 'scenes']) this.sql.run(`delete from ${t}`)
+      this.sql.run("delete from kv where k not like 'pref:%' and k not like 'ui:%' and k not in ('user','owner')")
+      // Las marcas pendientes pertenecen a la cuenta que estaba leyendo.
+      if (scope !== 'cache') {
+        this.sql.run('delete from marks')
+        this.delKv('owner')
+        this.delKv('user')
+        this.delKv('pref:cookies')
+      }
+    })
+    this.sql.exec('vacuum')
+  }
+}

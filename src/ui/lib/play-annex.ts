@@ -1,0 +1,60 @@
+/** Árbol de anexos: la web lo entrega entero en una petición y cada carpeta trae su propio orden. */
+export interface Node { kind: 'folder' | 'item'; id: number; depth: number; data: any; parent: any | null; first: boolean; last: boolean }
+
+export const TYPES: Record<string, { name: string; icon: string; ask: string }> = {
+  T: { name: 'Texto', icon: 'edit', ask: '' }, I: { name: 'Imagen', icon: 'image', ask: 'Dirección de la imagen' }, F: { name: 'Enlace', icon: 'link', ask: 'Dirección de la web o del fichero' }, E: { name: 'Enlace', icon: 'link', ask: 'Dirección' },
+  ME: { name: 'Mensaje de una escena', icon: 'forum', ask: 'Número o enlace del mensaje' }, P: { name: 'Personaje', icon: 'user', ask: 'Personaje' }, AR: { name: 'Historia de Autorol', icon: 'compass', ask: 'Historia' },
+}
+/** Carpetas y elementos mezclados en el orden guardado; lo que falte en él va al final. */
+export function content(f: any): { kind: 'folder' | 'item'; data: any }[] {
+  const all = new Map<string, { kind: 'folder' | 'item'; data: any }>([...(f.carpetas ?? []).map((x: any) => [`folder:${x.id}`, { kind: 'folder', data: x }]), ...(f.items ?? []).map((x: any) => [`item:${x.id}`, { kind: 'item', data: x }])])
+  const out = []
+  for (const k of [...(f.orden_contenido ?? []), ...all.keys()]) { const x = all.get(k); if (x) { out.push(x); all.delete(k) } }
+  return out
+}
+export function rows(folders: any[], open: Set<number>, match?: (title: string) => boolean): Node[] {
+  const out: Node[] = []
+  const walk = (list: { kind: 'folder' | 'item'; data: any }[], depth: number, parent: any, shown: boolean): boolean => {
+    let any = false
+    list.forEach((x, i) => {
+      const self = !match || match(x.data.titulo ?? ''), at = out.length
+      out.push({ kind: x.kind, id: x.data.id, depth, data: x.data, parent, first: i === 0, last: i === list.length - 1 })
+      const kids = x.kind === 'folder' && (match || open.has(x.data.id)) ? walk(content(x.data), depth + 1, x.data, shown || (!!match && self)) : false
+      if (match && !self && !kids && !shown) out.splice(at, 1)
+      else any = true
+    })
+    return any
+  }
+  walk(folders.map((data) => ({ kind: 'folder' as const, data })), 0, null, false)
+  return out
+}
+/** Todas las carpetas, para elegir destino. */
+export const folders = (list: any[], depth = 0): { id: number; name: string }[] => list.flatMap((f) => (f.puede_editar ? [{ id: f.id, name: `${'\u2003'.repeat(depth)}${f.titulo}` }] : []).concat(folders(f.carpetas ?? [], depth + 1)))
+/** El identificador de los anexos no es el de la partida: va escrito en su página. */
+export const rootId = (html: string) => Number(/<info-partida[^>]*?\s:id="(\d+)"/.exec(html)?.[1] ?? 0)
+
+/** Código de un vídeo de YouTube a partir de cualquiera de sus direcciones. */
+export function youtubeId(s: string): string {
+  const v = s.trim()
+  if (/^[\w-]{11}$/.test(v)) return v
+  try {
+    const u = new URL(/^https?:/i.test(v) ? v : `https://${v}`), h = u.hostname.replace(/^(www|m|music)\./, '')
+    const id = h === 'youtu.be' ? u.pathname.slice(1).split('/')[0] : h === 'youtube.com' || h === 'youtube-nocookie.com' ? u.searchParams.get('v') ?? /^\/(?:shorts|live|v|embed)\/([^/]+)/.exec(u.pathname)?.[1] : ''
+    return id && /^[\w-]{11}$/.test(id) ? id : ''
+  } catch { return '' }
+}
+export const clock = (ms?: number | null) => { if (!ms) return ''; const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+/** Qué suena después: en orden, o nada si la lista es manual. */
+export function nextTrack(list: any, id: number): any | null {
+  const t = list.pistas, i = t.findIndex((x: any) => x.id === id)
+  if (i < 0) return null
+  if (t[i].repetir) return t[i]
+  if (list.modo !== 'secuencial') return null
+  return t[i + 1] ?? (list.repetir ? t[0] : null)
+}
+/** Marca que la web convierte en un botón de reproducción dentro de un mensaje. */
+export function trackMark(t: { id: number; titulo: string }): string {
+  const s = Object.assign(document.createElement('span'), { className: 'umbria-pista', textContent: `${t.titulo || 'Pista'} · ▶` })
+  s.dataset.pista = String(t.id)
+  return s.outerHTML
+}

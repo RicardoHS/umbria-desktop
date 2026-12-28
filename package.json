@@ -1,0 +1,127 @@
+{
+  "name": "umbria-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/main.cjs",
+  "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/literata": "^6.0.2",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "dompurify": "^3.5.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vue-tsc": "^3.4.5",
+    "electron-updater": "^6.8.1"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "test": "vitest run --test-timeout=20000",
+    "check": "vue-tsc --noEmit -p .",
+    "dist": "electron-vite build && electron-builder"
+  },
+  "description": "Cliente de escritorio para Comunidad Umbría",
+  "build": {
+    "appId": "com.comunidadumbria.desktop",
+    "productName": "Umbria Desktop",
+    "directories": {
+      "output": "release"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Game",
+      "executableName": "umbria-desktop",
+      "maintainer": "Umbria Desktop",
+      "syncDesktopName": true,
+      "files": [
+        "dist/**",
+        "package.json",
+        "!**/node_modules/better-sqlite3-multiple-ciphers/{deps,src,binding.gyp}",
+        "!**/node_modules/node-addon-api/**",
+        "!**/better-sqlite3-multiple-ciphers/prebuilds/!(linux-${arch}.node)"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "files": [
+        "dist/**",
+        "package.json",
+        "!**/node_modules/better-sqlite3-multiple-ciphers/{deps,src,binding.gyp}",
+        "!**/node_modules/node-addon-api/**",
+        "!**/better-sqlite3-multiple-ciphers/prebuilds/!(win32-${arch}.node)"
+      ]
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.role-playing-games",
+      "files": [
+        "dist/**",
+        "package.json",
+        "!**/node_modules/better-sqlite3-multiple-ciphers/{deps,src,binding.gyp}",
+        "!**/node_modules/node-addon-api/**",
+        "!**/better-sqlite3-multiple-ciphers/prebuilds/!(darwin-${arch}.node)"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "npmRebuild": false,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
+    },
+    "artifactName": "${name}-${version}-${os}-${arch}.${ext}",
+    "appImage": {
+      "artifactName": "${name}-${arch}.${ext}"
+    }
+  },
+  "author": "Umbria Desktop",
+  "homepage": "https://www.comunidadumbria.com",
+  "desktopName": "umbria-desktop.desktop",
+  "dependencies": {
+    "better-sqlite3-multiple-ciphers": "^13.2.0"
+  },
+  "overrides": {
+    "tar": "^8.2.3",
+    "minimatch": "^11.0.28",
+    "semver": "^7.8.6"
+  },
+  "bugs": "https://github.com/RicardoHS/umbria-desktop/issues",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RicardoHS/umbria-desktop.git"
+  }
+}
