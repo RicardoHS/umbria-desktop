@@ -21,6 +21,8 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 
 Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
 
+**En desarrollo para la 0.2.3.** En la enciclopedia, pulsa **Asociar** dentro de una entrada o haz clic derecho sobre ella. Puedes reunir dos nombres en una sola entrada con sus notas y mensajes enlazados, o [relacionar dos entradas](docs/evaluacion.md#asociar-entradas) y saltar de una a otra. La **×** quita el enlace en ambos sentidos. Las asociaciones se guardan en el equipo y se sincronizan si tienes activada esa opción.
+
 ## Descargar
 
 **[Última versión para Windows, macOS y Linux](https://github.com/RicardoHS/umbria-desktop/releases/latest)**

@@ -53,8 +53,17 @@ Cuando un jugador puede ver el tablero pero el combate no le devuelve el turno, 
 - En **Ajustes → Aspecto y navegación** se configuran el historial, los marcadores, las escenas favoritas y fijadas, el progreso de descarga, las búsquedas guardadas, la enciclopedia y los atajos. Las preferencias de aspecto pertenecen al equipo. Los datos personales de lectura se guardan por cuenta.
 - **Continuar** abre la última posición registrada en esa partida. El historial conserva una posición por escena, hasta 200 escenas. Los marcadores personales de la estrella son independientes de la marca de no leído en Umbría.
 - El HTML de las escenas no siempre indica el cierre. Dirección dispone de un listado adicional con el indicador de finalización. También se usa el estado que acompaña a los mensajes. Si falta, se mantiene el último estado explícito o se muestra **Sin confirmar**. Los permisos para escribir y el cierre se tratan por separado.
-- La enciclopedia combina las anotaciones con el reparto visible. Analiza por lotes los mensajes ya descargados, da más peso a lo que se repite en escenas diferentes y deja abrir los mensajes de origen. Se puede ocultar y recuperar una sugerencia. Solo se convierte en una anotación al guardarla.
+- La enciclopedia combina las anotaciones con el reparto visible. Analiza por lotes los mensajes ya descargados, da más peso a lo que se repite en escenas diferentes y deja abrir los mensajes de origen. Puedes ocultar y recuperar sugerencias. Al guardar o asociar una sugerencia, lo que hayas incorporado se conserva aunque deje de aparecer entre las propuestas.
 - Si se activa la comparación de retratos, se da prioridad al identificador de personaje. Para los alias sin identificador se comparan las imágenes conocidas y, en caso de duda, miniaturas de Umbría en el propio equipo. No se envían los mensajes ni los retratos a un servicio de análisis. Las coincidencias ambiguas se mantienen separadas.
+
+### Asociar entradas
+
+En la versión 0.2.3 en desarrollo, abre una entrada y pulsa **Asociar** o haz clic derecho sobre ella y elige **Asociar…**. Busca la otra entrada de la misma partida y confirma la operación.
+
+- **Es lo mismo que…** reúne dos nombres en la entrada que elijas como destino. Si abres «El Vigía» y eliges «Mauro», la entrada se llamará «Mauro» y «El Vigía» quedará como alias. Se combinan las notas y los enlaces a mensajes, sin repetir mensajes. Los personajes del reparto pueden recibir alias. Para añadirles uno, empieza desde la entrada del alias. Si la unión supera los límites de almacenamiento, la aplicación avisa y conserva ambas entradas por separado.
+- **Está relacionado con…** mantiene las dos entradas. Por ejemplo, puedes pasar de «Mauro» a «Faro» y volver desde **Relacionado con**. Pulsa la **×** en cualquiera de las dos para quitar el enlace en ambos sentidos. Las dos entradas se conservan.
+
+Los alias y las relaciones se guardan en la enciclopedia local. Si activas la [sincronización entre equipos](#entre-los-equipos-de-una-persona), viajan con las notas y las referencias a mensajes.
 
 ## Caché y carga sobre el servidor
 
