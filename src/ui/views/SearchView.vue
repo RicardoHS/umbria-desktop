@@ -14,6 +14,11 @@ import { attempt, open, openAside, state, type Tab } from '../lib/store'
 import { debounce, when } from '../lib/util'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
+const web = ref<HTMLElement>()
+function showWebSearch() {
+  web.value?.focus({ preventScroll: true })
+  web.value?.scrollIntoView({ block: 'start' })
+}
 const who = /^author:(.+)$/.exec(String(p.tab.ref ?? ''))?.[1] ?? ''
 const q = ref(p.tab.q ?? ''), game = ref(p.tab.game ?? 0), scene = ref(p.tab.scene ?? 0), author = ref(who), from = ref(''), to = ref(''), order = ref<'rank' | 'new' | 'old'>('rank'), hits = ref<Hit[]>([]), ms = ref(0), authors = ref<string[]>([]), scenes = ref<{ id: number; title: string }[]>([]), input = ref<HTMLInputElement>(), done = ref(false), more = ref(false), total = ref(0)
 const args = (offset = 0) => ({ q: q.value, approximate: look.scene.approximate, game: game.value || undefined, scene: scene.value || undefined, author: author.value || undefined, from: from.value ? Date.parse(from.value) : undefined, to: to.value ? Date.parse(to.value) + 86_399_999 : undefined, order: order.value, offset, limit: 60 })
@@ -86,6 +91,7 @@ watch(busy, async (running) => {
       <select v-model="author" class="field" aria-label="Personaje" style="max-width: 200px"><option value="">Cualquier personaje</option><option v-if="author && !authors.includes(author)">{{ author }}</option><option v-for="a in authors" :key="a">{{ a }}</option></select>
       <label class="c soft">Desde<input v-model="from" type="date" class="field" /></label><label class="c soft">hasta<input v-model="to" type="date" class="field" /></label>
       <select v-model="order" class="field" aria-label="Orden"><option value="rank">Lo más parecido primero</option><option value="new">Lo más nuevo primero</option><option value="old">Lo más antiguo primero</option></select>
+      <button v-if="game && hits.length" type="button" class="btn quiet" @click="showWebSearch">Ir a la búsqueda web</button>
     </div>
     <div v-if="look.scene.savedSearches" class="row saved">
       <button v-if="!naming" class="btn quiet" :disabled="!ready" @click="name = q.trim().slice(0, 60) || author; naming = true"><Icon n="star" />Guardar búsqueda</button>
@@ -98,13 +104,15 @@ watch(busy, async (running) => {
         <button class="ico" :aria-label="'Eliminar filtro ' + f.name" @click="attempt(keep('filters', shelf.filters.filter(x => x.name !== f.name)))"><Icon n="x" /></button>
       </span>
     </div>
-    <ServerSearch :game="game" :q="q" />
     <p v-if="done && hits.length" class="hint" aria-live="polite">{{ hits.length }}{{ more ? ' o más' : '' }} {{ hits.length === 1 ? 'resultado' : 'resultados' }} en {{ ms < 1 ? 'menos de 1' : Math.round(ms) }} ms</p>
     <div v-if="hits.length" class="hits"><button v-for="h in hits" :key="h.id" v-menu="() => [...placeItems(place(h)), '-', { t: 'Copiar enlace al mensaje', i: 'link', run: () => copy(`${SITE}/partidas/mensaje/${h.id}`) }, { t: `Solo lo que dice ${h.author}`, i: 'user', run: () => { author = h.author } }]" @click="go(h, $event)" @auxclick.middle="open(place(h), true)">
       <Face :src="h.face" :name="h.author" /><span class="grow"><span class="row"><strong class="cut">{{ h.author }}</strong><small v-if="h.similar" class="chip">Similar</small><span class="soft cut grow">{{ h.sceneTitle }}{{ game ? '' : ` · ${h.gameTitle}` }}</span><span class="soft">{{ when(h.ts) }}</span></span><span class="prose small"><template v-for="(x, i) in parts(h.snippet)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span></span></button></div>
     <button v-if="more" class="btn" style="margin-top: 12px" @click="next" :disabled="pending">Ver más</button>
     <p v-if="status && (look.scene.indexProgress || failed.length)" role="status" class="hint">{{ status }} <button v-if="failed.length && !busy" class="btn quiet" @click="download(true)">Reintentar solo las fallidas</button></p>
     <div v-if="!hits.length" class="empty"><h2>{{ done ? 'Sin resultados en este equipo' : 'Buscador' }}</h2>{{ total }} mensajes guardados. Se busca solo en lo que ya se ha descargado.<br /><button class="btn" :disabled="busy || (!game && !state.games.length)" @click="download()">{{ busy ? 'Descargando…' : game ? 'Descargar esta partida entera' : 'Descargar todas mis partidas' }}</button></div>
+    <div v-if="game" ref="web" tabindex="-1">
+      <ServerSearch :game="game" :q="q" />
+    </div>
   </div></div>
 </template>
 <style scoped>
