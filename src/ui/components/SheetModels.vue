@@ -2,14 +2,15 @@
 import { reactive, ref, shallowRef } from 'vue'
 import { act, api } from '../lib/api'
 import { download, readFile } from '../lib/game'
-import { attempt, openWeb, toast } from '../lib/store'
+import { attempt, toast } from '../lib/store'
 import Icon from './Icon.vue'
+import ModelVersions from './ModelVersions.vue'
 import PlayModal from './PlayModal.vue'
 import SheetFinder from './SheetFinder.vue'
 import SheetPreview from './SheetPreview.vue'
 
 const emit = defineEmits<{ edit: [id: number] }>()
-const finder = ref<{ reload: () => Promise<void> }>(), seen = shallowRef<any>(null), gone = shallowRef<any>(null), busy = ref(false), error = ref('')
+const finder = ref<{ reload: () => Promise<void> }>(), seen = shallowRef<any>(null), gone = shallowRef<any>(null), moving = shallowRef<any>(null), busy = ref(false), error = ref('')
 async function run(f: () => Promise<any>, done: string) {
   if (busy.value) return
   busy.value = true; error.value = ''
@@ -33,9 +34,10 @@ async function bring() { const [i, d] = await readFile(load.file!), r = await ru
     <template #tools><button class="btn main" @click="emit('edit', 0)"><Icon n="plus" />Nuevo modelo</button><button class="btn" @click="start">Importar</button></template>
     <template #default="{ items }"><div class="grid"><article v-for="m in items" :key="m.id" class="card"><div><h3>{{ m.descripcion }}</h3><p class="hint">{{ [m.oficial ? 'Oficial' : m.username, ...(m.reglamentos ?? [])].filter(Boolean).join(' · ') }}</p></div>
       <p class="soft">{{ m.modelo?.paginas?.flatMap((p: any) => p.grupos.map((g: any) => g.titulo)).filter(Boolean).slice(0, 5).join(', ') || 'Sin grupos todavía' }}</p>
-      <div class="row acts"><button class="btn" @click="m.acciones?.editar ? emit('edit', m.id) : (seen = m.modelo)">{{ m.acciones?.editar ? 'Editar' : 'Ver' }}</button><button v-if="m.acciones?.editar" class="btn quiet" @click="seen = m.modelo">Ver</button><button v-if="m.acciones?.duplicar" class="btn quiet" :disabled="busy" @click="copy(m)">Duplicar</button><button v-if="m.acciones?.editar" class="btn quiet" :disabled="busy" @click="save(m)">Exportar</button><button v-if="m.acciones?.migrar" class="btn quiet" @click="openWeb('/personajes/listado-fichas', 'Fichas')">Pasar personajes</button><button v-if="m.acciones?.borrar" class="btn quiet" @click="gone = m; error = ''">Borrar</button></div></article></div></template>
+      <div class="row acts"><button class="btn" @click="m.acciones?.editar ? emit('edit', m.id) : (seen = m.modelo)">{{ m.acciones?.editar ? 'Editar' : 'Ver' }}</button><button v-if="m.acciones?.editar" class="btn quiet" @click="seen = m.modelo">Ver</button><button v-if="m.acciones?.duplicar" class="btn quiet" :disabled="busy" @click="copy(m)">Duplicar</button><button v-if="m.acciones?.editar" class="btn quiet" :disabled="busy" @click="save(m)">Exportar</button><button v-if="m.acciones?.migrar" class="btn quiet" @click="moving = m">Pasar personajes</button><button v-if="m.acciones?.borrar" class="btn quiet" @click="gone = m; error = ''">Borrar</button></div></article></div></template>
   </SheetFinder>
   <PlayModal v-if="seen" :title="seen.descripcion" wide @close="seen = null"><SheetPreview :model="seen" /></PlayModal>
+  <PlayModal v-if="moving" :title="`Versiones de «${moving.descripcion}»`" wide @close="moving = null"><ModelVersions :id="moving.id" :dirty="false" @changed="finder?.reload()" /></PlayModal>
   <PlayModal v-if="gone" title="Borrar modelo" @close="gone = null"><p>¿Borrar «{{ gone.descripcion }}»? No se puede deshacer.</p><p v-if="error" class="note" role="alert">{{ error }}</p><div class="row" style="margin-top: 14px"><button class="btn danger" :disabled="busy" @click="remove">{{ busy ? 'Borrando…' : 'Borrar' }}</button><button class="btn quiet" @click="gone = null">Cancelar</button></div></PlayModal>
   <PlayModal v-if="load.open" title="Importar modelo" @close="load.open = false"><form @submit.prevent="bring"><label class="f">Archivo<input type="file" accept=".json,application/json" class="field" @change="choose(($event.target as HTMLInputElement).files?.[0])" /></label>
     <label class="f">Título<input v-model="load.title" class="field" required maxlength="250" /></label><label class="f">Reglamento<select v-model="load.system" class="field" style="width: 100%"><option :value="0" disabled>Elige un reglamento</option><option v-for="s in systems" :key="s.id" :value="Number(s.id)">{{ s.titulo }}</option></select></label>

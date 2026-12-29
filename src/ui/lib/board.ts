@@ -7,10 +7,11 @@ export interface Fig {
 }
 export interface Mark { id: number; descripcion: string; imagenUrl: string; posX: number; posY: number; ancho: number; alto: number; tam: number; giro: number; opacidad: number; visible: boolean; permiso: boolean; fijo: boolean; ajustarGrid: boolean }
 export interface Template { id: number; descripcion: string; imagenUrl?: string; ancho: number; alto: number; soloDirector: boolean; ajustarGrid: boolean; coleccionId?: number; coleccionNombre?: string; oficial?: boolean; puedeEditar?: boolean }
+export interface Card { id: number; carta_id: number; mazo_id: number; usuario_id: number; posX: number; posY: number; imagenUrl: string; nombre: string }
 export type Shape = 'libre' | 'linea' | 'flecha' | 'circulo' | 'cuadrado'
 export interface Stroke { id: number; tipo: Shape; color: string; grosor: number; relleno: boolean; geometria: number[]; usuario_id?: number }
 export interface Board {
-  id: number; titulo: string; partida_id: number; escena_id: number; combate_id: number; es_director: boolean; participante: boolean; usuario_id: number; ancho_px: number; alto_px: number
+  id: number; titulo: string; partida_id: number; escena_id: number; combate_id: number; turnos?: number; es_director: boolean; participante: boolean; usuario_id: number; ancho_px: number; alto_px: number
   grid_ancho: number; grid_alto: number; grid_left: number; grid_top: number; grid_color: string; grid_mostrar: boolean; grid_snap: boolean; url_fondo: string; tipo_fondo: 'F' | 'B' | 'U'
   fondo_biblioteca_id?: number; fondo_biblioteca_titulo?: string; url_biblioteca?: string; imagenURL?: string; marcadores: Template[]; marcadoresPosicion: Mark[]; estados: State[]; otrosTableros: { id: number; titulo: string }[]
 }
@@ -25,6 +26,7 @@ type Grid = Pick<Board, 'grid_ancho' | 'grid_alto' | 'grid_left' | 'grid_top'>
 const num = (v: unknown, d = 0) => { const x = Number(v); return v === null || v === '' || !Number.isFinite(x) ? d : x }
 /** El servidor devuelve como texto lo que se le acaba de enviar en un formulario. */
 export const mark = (m: any): Mark => ({ ...m, posX: num(m.posX), posY: num(m.posY), ancho: num(m.ancho, 1), alto: num(m.alto, 1), tam: num(m.tam, 1), giro: num(m.giro), opacidad: num(m.opacidad, 1), visible: m.visible !== false && m.visible !== 'false' })
+export const card = (c: any): Card => ({ ...c, posX: num(c.posX), posY: num(c.posY) })
 export const fig = (f: any): Fig => ({ ...f, posX: num(f.posX), posY: num(f.posY), tam: num(f.tam, 1), rotacion: num(f.rotacion), visibilidad: f.visibilidad || (f.visible === false ? 'invisible' : 'visible'), transparencia: num(f.transparencia, 50), estados: f.estados ?? [] })
 export const board = (b: any): Board => ({
   ...b, ancho_px: num(b.ancho_px, 200), alto_px: num(b.alto_px, 200), grid_ancho: Math.max(1, num(b.grid_ancho, 50)), grid_alto: Math.max(1, num(b.grid_alto, 50)), grid_left: num(b.grid_left), grid_top: num(b.grid_top),
@@ -129,6 +131,8 @@ export function said<T = any>(r: any, key?: string): T {
   if (!ok) throw new Error(r?.mensaje || 'El servidor no ha aceptado el cambio.')
   return r
 }
+/** La carta de encima en un punto. `ratio`: alto entre ancho de su imagen. */
+export const cardAt = (cards: Card[], width: number, ratio: (c: Card) => number, x: number, y: number) => cards.findLast((c) => Math.abs(x - c.posX) <= width / 2 && Math.abs(y - c.posY) <= (width * ratio(c)) / 2)
 /** «+3», «-2» o «7»: suma, resta o fija la vida. */
 export function lifeInput(text: string, now: number): number | null {
   const m = /^\s*([+-]?)\s*(\d{1,6})\s*$/.exec(text)

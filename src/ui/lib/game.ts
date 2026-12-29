@@ -122,8 +122,8 @@ export function modelPayload(m: any) {
   const i = m.fondoIntensidad == null || m.fondoIntensidad === '' ? 65 : Number(m.fondoIntensidad), o = m.fondoOpacidad ?? null
   const basics = {
     id: m.id || 0, reglamentos: m.reglamentos ?? [], descripcion: m.descripcion.trim(), iniciativa: String(m.iniciativa ?? ''), version: String(m.version ?? ''), instrucciones: m.instrucciones ?? '',
-    fondo: m.fondo ?? '', fondoOriginal: m.fondoOriginal ?? '', fondoProcesado: !!m.fondoProcesado, oficial: !!m.oficial, publica: !!m.publica, fondoIntensidad: i, fondoIntensidadPendiente: i,
-    fondoOpacidad: o, fondoOpacidadPendiente: o === null || o === '' ? (m.fondo ? 100 - i : 100) : Number(o), mosaico: m.mosaico !== false, aplicarFondoIntensidad: false, eliminarFondo: false,
+    fondo: m.eliminarFondo ? '' : m.fondo ?? '', fondoOriginal: m.fondoOriginal ?? '', fondoProcesado: !!m.fondoProcesado, oficial: !!m.oficial, publica: !!m.publica, fondoIntensidad: i, fondoIntensidadPendiente: i,
+    fondoOpacidad: o, fondoOpacidadPendiente: o === null || o === '' ? (m.fondo ? 100 - i : 100) : Number(o), mosaico: m.mosaico !== false, aplicarFondoIntensidad: !!m.aplicarFondoIntensidad && !m.eliminarFondo, eliminarFondo: !!m.eliminarFondo,
   }
   const paginas = m.paginas.map((p: any, a: number) => ({
     ...p, posicion: a + 1, grupos: p.grupos.map((g: any, b: number) => ({

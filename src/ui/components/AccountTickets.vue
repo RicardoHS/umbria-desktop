@@ -3,13 +3,14 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { AREAS, blankTicket, follow, forget, isOpenTicket, ticketDraft, ticketFields, ticketsUrl, useData, useDraft, type TicketDraft } from '../lib/account'
 import { act, api } from '../lib/api'
 import { clean, ORIGIN } from '../lib/sanitize'
-import { openWeb, toast } from '../lib/store'
+import { toast } from '../lib/store'
 import { debounce } from '../lib/util'
 import AccountComments from './AccountComments.vue'
 import AccountPager from './AccountPager.vue'
 import AccountStatus from './AccountStatus.vue'
 import AccountTicketForm from './AccountTicketForm.vue'
 import Icon from './Icon.vue'
+import TicketMerge from './TicketMerge.vue'
 
 const p = defineProps<{ ticket: number }>(), emit = defineEmits<{ opened: [] }>()
 const f = reactive({ find: '', id: '', tipo: '', seccion: '', mostrar: 'abiertas', capataz: '0', grupo: 'incidencias', bloque: 'propias', pagina: 1 })
@@ -18,9 +19,9 @@ const list = useData(() => ticketsUrl(f), 300_000), d = list.data, admin = compu
 const load = (page = 1) => { f.pagina = page; return list.load() }, look = debounce(() => load(), 450)
 const set = (x: Partial<typeof f>) => { Object.assign(f, x); d.value = d.value && { ...d.value, incidencias_items: [] }; load() }
 
-const at = ref<any>(null), mode = ref<'' | 'new' | 'edit'>(''), busy = ref(false), bad = ref(''), sure = ref(false)
+const at = ref<any>(null), mode = ref<'' | 'new' | 'edit'>(''), busy = ref(false), bad = ref(''), sure = ref(false), merging = ref(false)
 const fresh = useDraft('ticket', () => blankTicket()), edit = ref<TicketDraft>(blankTicket()), form = computed({ get: () => (mode.value === 'new' ? fresh.v.value : edit.value), set: (v) => { if (mode.value === 'new') fresh.v.value = v; else edit.value = v } })
-const show = (t: any) => { at.value = t; mode.value = ''; bad.value = ''; sure.value = false }
+const show = (t: any) => { at.value = t; mode.value = ''; bad.value = ''; sure.value = false; merging.value = false }
 function update(t: any) {
   if (at.value?.id === t.id) at.value = { ...at.value, ...t }
   if (d.value) d.value = { ...d.value, incidencias_items: d.value.incidencias_items.map((x: any) => (x.id === t.id ? { ...x, ...t } : x)) }
@@ -40,6 +41,7 @@ async function run(fields: Record<string, string>) {
   busy.value = true; bad.value = ''
   try { const r = await act('account.ticket', at.value.id, fields); update(r?.incidencia ?? (await api.fresh(`/incidencias/api/${at.value.id}`))); sure.value = false } catch (e: any) { bad.value = e.message } finally { busy.value = false }
 }
+function merged(main: any, isNew: boolean) { toast('Incidencias unidas.'); show(main); list.load(true); if (isNew) openForm('edit') }
 async function save() {
   const isNew = mode.value === 'new', manage = isNew ? admin.value : !!at.value.administrar
   busy.value = true; bad.value = ''
@@ -75,8 +77,9 @@ const copy = async () => { try { await navigator.clipboard.writeText(`${ORIGIN}/
         <button v-if="at.en_seguimiento || (!at.administrar && !mine)" class="btn" :disabled="busy" @click="run({ accion: 'set-seguimiento', seguimiento: String(!at.en_seguimiento) })">{{ at.en_seguimiento ? 'Dejar de seguir' : 'Seguir' }}</button>
         <template v-if="at.puede_modificar"><button v-if="isOpenTicket(at) && !sure" class="btn" @click="sure = true">Cerrar incidencia</button><template v-else-if="isOpenTicket(at)"><span>¿Ya está resuelta?</span><button class="btn main" :disabled="busy" @click="run({ accion: 'set-estado', estado: 'C' })">Cerrarla</button><button class="btn quiet" @click="sure = false">Cancelar</button></template>
           <button v-if="at.estado_codigo === 'C'" class="btn" :disabled="busy" @click="run({ accion: 'set-estado', estado: 'F' })">Darla por finalizada</button><button v-if="reopen" class="btn" :disabled="busy" @click="run({ accion: 'set-estado', estado: 'A' })">Reabrir</button></template>
-        <template v-if="at.administrar"><button v-if="Number(at.capataz_id) !== Number(at.usuario_activo_id)" class="btn" :disabled="busy" @click="run({ accion: 'asignar' })">Asignármela</button><button class="btn quiet" @click="openWeb(`/incidencias/ver/${at.id}`, `Incidencia ${at.id}`)">Unir con otra</button></template>
+        <template v-if="at.administrar"><button v-if="Number(at.capataz_id) !== Number(at.usuario_activo_id)" class="btn" :disabled="busy" @click="run({ accion: 'asignar' })">Asignármela</button><button class="btn quiet" @click="merging = true">Unir con otra…</button></template>
       </div>
+      <TicketMerge v-if="merging" :ticket="at" @close="merging = false" @done="merged" />
       <AccountComments v-if="at.conversacion_id" :id="at.conversacion_id" :key="at.conversacion_id" :locked="locked" @sent="forget('/incidencias/api/')" />
     </template>
   </template>

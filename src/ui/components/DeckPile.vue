@@ -8,8 +8,9 @@ import Icon from './Icon.vue'
 import PlayAsk from './PlayAsk.vue'
 
 /** Un mazo sobre la mesa: robar, jugar, descartar y barajar. Lo que no se permite no aparece. */
-const p = defineProps<{ pile: any; gm: boolean }>()
-const emit = defineEmits<{ change: [any]; gone: [] }>()
+const p = defineProps<{ pile: any; gm: boolean; place?: boolean; placed?: Record<string, number[]>; placing?: string }>()
+const emit = defineEmits<{ change: [any]; gone: []; place: [card: number, name: string] }>()
+const since = (c: number) => p.placed?.[`${m.value.id}_${c}`] ?? []
 const m = computed(() => p.pile), can = computed(() => m.value.permisos ?? {})
 const count = ref(1), to = ref(''), where = ref('ultima'), sel = ref<{ hand: string; card: number } | null>(null), busy = ref(false), tools = ref(false), perms = ref(false), name = ref<string | null>(null)
 const card = (id: number) => m.value.cartas?.[id], top = computed(() => m.value.descartes?.at(-1)), pile = ref(false)
@@ -60,6 +61,7 @@ const remove = async () => { busy.value = true; if (await attempt(act('play.pile
       <strong>{{ h.nombre }} <span class="soft">{{ h.cartas.length || 'sin cartas' }}</span></strong>
       <div v-if="h.cartas.length" class="cards"><button v-for="x in h.cartas" :key="x.c" class="k" :class="{ on: sel?.card === x.c && sel?.hand === h.clave }" :title="card(x.c)?.nombre" :aria-pressed="sel?.card === x.c" @click="sel = sel?.card === x.c ? null : { hand: h.clave, card: x.c }"><DeckCard :card="card(x.c)" :back="m.baraja?.reverso" /></button></div>
       <div v-if="sel?.hand === h.clave && picked" class="row wrap"><b class="cut">{{ picked.nombre || 'Carta' }}</b><button class="btn main" :disabled="busy" @click="play('descartes')">Jugar</button>
+        <button v-if="place" class="btn" :class="{ on: placing === `${m.id}_${sel?.card}` }" :aria-pressed="placing === `${m.id}_${sel?.card}`" @click="emit('place', sel!.card, picked.nombre || 'Carta')">Poner en el tablero</button><span v-if="since(sel!.card).length" class="soft">En el tablero desde el turno {{ since(sel!.card).join(' y el ') }}</span>
         <template v-if="can.devolver"><span class="soft">Devolver al mazo:</span><button class="btn" :disabled="busy" @click="play('mazo', 'arriba')">Arriba</button><button class="btn" :disabled="busy" @click="play('mazo', 'abajo')">Abajo</button><button class="btn" :disabled="busy" @click="play('mazo', 'azar')">Al azar</button></template></div>
     </div>
     <div v-for="h in m.otras_manos ?? []" :key="h.clave" class="hand"><strong>{{ h.nombre }} <span class="soft">{{ h.n ?? '' }}</span></strong>

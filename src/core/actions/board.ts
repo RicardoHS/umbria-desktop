@@ -3,7 +3,7 @@ import type { Area } from './index'
 import { n } from './util'
 
 type Form = [string, string | number][]
-const T = '/tableros3/', C = '/combates/'
+const T = '/tableros3/', C = '/combates/', D = '/mazos/api/tablero/'
 const post = (path: string, f: Record<string, unknown>): Req => ({
   method: 'POST', path,
   form: Object.entries(f).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, typeof v === 'boolean' ? String(v) : (v as string | number)]) as Form,
@@ -18,6 +18,7 @@ export const board: Area = {
     /^\/tableros3\/get-(tablero|marcadores)\/\d+$/, /^\/tableros3\/get-(figuras|capa-niebla|trazos)\/\d+\/\d+$/, /^\/tableros3\/fondos\?(tablero_id|partida_id)=\d+$/,
     /^\/tableros3\/plantillas\?tablero_id=\d+$/, /^\/tableros3\/(personajes|tirada)\/\d+$/, /^\/tableros3\/tiradas\/\d+(\?desde=\d+|\/grupo\?clave=[\w-]+(&antes=\d+)?)?$/,
     /^\/combates\/get-combatientes\/\d+\?biblioteca=(true|false)&turno=\d+$/,
+    /^\/mazos\/api\/tablero\/\d+\/cartas\?turno=\d+$/, /^\/musica\/api\/tablero\/\d+\/estado$/,
   ],
   actions: {
     // Figuras. El servidor las llama «acciones»: una por participante y turno.
@@ -63,6 +64,16 @@ export const board: Area = {
     place: (template, x, y, name) => post(`${T}add-instancia-marcador`, { posX: Math.round(r(x)), posY: Math.round(r(y)), marcador_id: n(template), descripcion: String(name) }),
     setMark: (m) => post(`${T}set-instancia-marcador`, { posicion_id: n(m.id), posX: Math.floor(r(m.posX)), posY: Math.floor(r(m.posY)), giro: r(m.giro), descripcion: String(m.descripcion), tam: r(m.tam), opacidad: r(m.opacidad), visible: !!m.visible }),
     delMark: (id) => post(`${T}borrar-instancia-marcador`, { posicion_id: n(id) }),
+    // Cartas sobre el tablero. La posición es la de su centro.
+    putCard: (id, pile, card, x, y, turn) => post(`${D}${n(id)}/cartas/poner`, { mazo_id: n(pile), carta_id: n(card), posX: Math.round(r(x)), posY: Math.round(r(y)), turno: n(turn) }),
+    moveCard: (id, card, x, y) => post(`${D}${n(id)}/carta/${n(card)}/mover`, { posX: Math.round(r(x)), posY: Math.round(r(y)) }),
+    dropCard: (id, card) => post(`${D}${n(id)}/carta/${n(card)}/quitar`, {}),
+    cardWidth: (id, width) => post(`${D}${n(id)}/cartas/ancho`, { ancho: n(Math.round(r(width))) }),
+    /** Lo que suena para todos. Solo dirección. */
+    music: (id, what, track?, ms?) => ({
+      method: 'POST', path: `/musica/api/tablero/${n(id)}/control`,
+      json: { accion: one(what, 'play', 'pausa', 'reanudar', 'siguiente', 'anterior', 'seek', 'stop'), ...(track ? { pista: n(track) } : {}), ...(['pausa', 'reanudar', 'seek'].includes(what) ? { posicion_ms: Math.max(0, Math.round(r(ms ?? 0))) } : {}) },
+    }),
     // Tableros
     save: (game, b, name?, type?, data?) => ({
       ...post(`${T}${b.id ? 'set-tablero' : 'nuevo-tablero'}`, {

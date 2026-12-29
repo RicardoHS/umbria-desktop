@@ -1,11 +1,11 @@
 import { abs } from './sanitize'
-import { alpha, brush, brushAt, brushPath, cellCenter, distance, fogRects, markSize, reach, uncovered, type Board, type Cam, type Cell, type Fig, type Fog, type Mark, type Paint, type Rect, type Stroke } from './board'
+import { alpha, type Card, brush, brushAt, brushPath, cellCenter, distance, fogRects, markSize, reach, uncovered, type Board, type Cam, type Cell, type Fig, type Fog, type Mark, type Paint, type Rect, type Stroke } from './board'
 
 export interface Measure { who: number; ini: Cell; fin: Cell; until: number }
 export interface Ping { x: number; y: number; from: number }
 export interface Scene {
   board: Board; figs: Fig[]; marks: Mark[]; strokes: Stroke[]; fog: FogMask; cam: Cam; w: number; h: number; dpr: number
-  sel: Set<number>; mark: number; hover: Fig | Mark | null; moved: Map<string, { x: number; y: number }>
+  cards: Card[]; cardW: number; card: number; sel: Set<number>; mark: number; hover: Fig | Mark | Card | null; moved: Map<string, { x: number; y: number }>
   draft: Stroke | null; rect: [number, number, number, number] | null; measure: { ini: Cell; fin: Cell } | null; measures: Measure[]; pings: Ping[]; brush: { p: Paint; x: number; y: number } | null; ghost: { t: Mark; x: number; y: number } | null
 }
 
@@ -32,6 +32,9 @@ export class Pics {
   }
   clear() { for (const p of this.all.values()) if (p.img instanceof ImageBitmap) p.img.close(); this.all.clear() }
 }
+
+/** Alto entre ancho. Hasta que carga la imagen, la de una carta corriente. */
+export function cardRatio(c: Card, pics: Pics) { const i = pics.get(c.imagenUrl, 768).img as { width?: number; height?: number } | null; return i?.width && i.height ? i.height / i.width : 1.4 }
 
 /** La niebla se dibuja una vez en un lienzo aparte y luego solo se copia. */
 export class FogMask {
@@ -122,6 +125,17 @@ export function draw(x: CanvasRenderingContext2D, s: Scene, pics: Pics, now: num
     x.restore()
   }
 
+  for (const c of s.cards) {
+    const at = s.moved.get(`c${c.id}`) ?? { x: c.posX, y: c.posY }, w = s.cardW, h = w * cardRatio(c, pics), p = pics.get(c.imagenUrl, 768)
+    if (out(at.x, at.y, w + h)) continue
+    x.save(); x.translate(at.x, at.y); x.globalAlpha = s.moved.has(`c${c.id}`) ? 0.8 : 1
+    x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, w * 0.05)
+    if (p.img) { x.save(); x.clip(); x.drawImage(p.img, -w / 2, -h / 2, w, h); x.restore() }
+    else { x.fillStyle = '#6a4a99'; x.fill(); x.fillStyle = '#fff'; x.font = `600 ${w * 0.1}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(c.nombre || 'Carta', 0, 0, w * 0.9) }
+    x.globalAlpha = 1; x.strokeStyle = c.id === s.card ? BLUE : '#0006'; x.lineWidth = (c.id === s.card ? 3 : 1) / z; x.stroke()
+    x.restore()
+  }
+
   for (const f of s.figs) {
     const at = s.moved.get(`f${f.id}`) ?? { x: f.posX, y: f.posY }, w = b.grid_ancho * f.tam, h = b.grid_alto * f.tam, cx = at.x + w / 2, cy = at.y + h / 2, u = Math.min(w, h)
     if (out(cx, cy, w + h)) continue
@@ -175,6 +189,7 @@ export function draw(x: CanvasRenderingContext2D, s: Scene, pics: Pics, now: num
     if ('personaje_id' in h) {
       const life = h.permiso && h.vida_maxima ? `\n${h.vida_actual} / ${h.vida_maxima}` : '', st = h.estados.map((e) => e.descripcion).join(', ')
       label(x, z, `${h.descripcionCompleta}${life}${st ? `\n${st}` : ''}`, h.posX + (b.grid_ancho * h.tam) / 2, h.posY - 6 / z)
-    } else label(x, z, h.descripcion, h.posX, h.posY - markSize(b, h).h / 2 - 6 / z)
+    } else if ('carta_id' in h) { if (h.nombre) label(x, z, h.nombre, h.posX, h.posY - (s.cardW * cardRatio(h, pics)) / 2 - 6 / z) }
+    else label(x, z, h.descripcion, h.posX, h.posY - markSize(b, h).h / 2 - 6 / z)
   }
 }

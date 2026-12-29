@@ -17,6 +17,7 @@ async function go(f: () => Promise<unknown>) { ask.value = ''; busy.value = true
 </script>
 <template>
   <p v-if="!s.board.value!.combate_id" class="empty">Este tablero no tiene un combate asociado, así que no lleva turnos.</p>
+  <p v-else-if="s.barred.value" class="empty">No participas en el combate de este tablero, así que la web no enseña sus turnos.</p>
   <template v-else>
     <div v-if="s.gm.value" class="chips" style="margin-bottom: 10px">
       <button class="btn" @click="emit('add')"><BoardIcon n="addfig" />Añadir</button><button class="btn" :disabled="busy" @click="go(s.addTurn)"><Icon n="plus" />Turno</button><button class="btn" :disabled="busy" @click="ask = 'dice'"><Icon n="dice" />Iniciativas</button><button class="ico" title="Borrar este turno" aria-label="Borrar este turno" :disabled="busy || s.turns.value.length < 2" @click="ask = 'del'"><Icon n="trash" /></button>

@@ -64,6 +64,8 @@ export const account: Area = {
       one(fields.accion, ['modificar', 'set-estado', 'set-revisada', 'set-seguimiento', 'asignar', 'desunificar'])
       return post(`/incidencias/api/${n(id)}`, Object.entries(fields))
     },
+    /** Sin principal, la web crea una en blanco. Contesta con el número de la principal. */
+    ticketMerge: (id: number, main = 0) => post(`/incidencias/api/${n(id)}`, [['accion', 'unificar'], ...(main ? [['destino', 'existente'], ['principal_id', n(main)]] as [string, string | number][] : [['destino', 'nueva']] as [string, string][])]),
     ticketRead: (id: number) => ({ method: 'DELETE', path: `/incidencias/api/${n(id)}/read` }),
     comment: (conversation: number, html: string, id = 0) => post(`/conversaciones/api/${n(conversation)}`, [['accion', 'save'], ['texto', html], ['comentario_id', n(id)]]),
     commentDelete: (conversation: number, id: number) => post(`/conversaciones/api/${n(conversation)}`, [['accion', 'delete'], ['comentario_id', n(id)]]),

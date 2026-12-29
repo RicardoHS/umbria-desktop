@@ -3,7 +3,9 @@ import { computed, getCurrentInstance, ref, shallowRef, watch } from 'vue'
 import { act, api } from '../lib/api'
 import { formulaOf, isEmpty, mergeFields, rollsFor, type Roll } from '../lib/game'
 import { abs } from '../lib/sanitize'
+import { bgStyle, hasBg } from '../lib/sheet-bg'
 import { attempt, openWeb, state, toast, useCached } from '../lib/store'
+import CharacterMove from './CharacterMove.vue'
 import Icon from './Icon.vue'
 import SheetField from './SheetField.vue'
 import SheetList from './SheetList.vue'
@@ -52,6 +54,9 @@ async function roll(c: any, item?: number) {
   else toast('Esta tirada no se puede hacer ahora mismo.', true)
 }
 const updating = ref(false)
+const migrated = async () => { await refresh(); md.data.value = (await attempt(api.fresh(`/api/fichas/modelo/lectura/personaje/${p.id}`))) ?? md.data.value; at.value = 0 }
+/** La página propia manda sobre el fondo del modelo. */
+const back = computed(() => { const x = pages.value[at.value], t = x && hasBg(x) ? x : md.data.value?.modelo; return t && hasBg(t) ? bgStyle(t) : null })
 async function update() { updating.value = true; if (await attempt(act('game.updateSheet', p.id))) { await refresh(); md.data.value = (await attempt(api.fresh(`/api/fichas/modelo/lectura/personaje/${p.id}`))) ?? md.data.value; toast('Ficha al día.') } updating.value = false }
 </script>
 <template>
@@ -65,15 +70,16 @@ async function update() { updating.value = true; if (await attempt(act('game.upd
   <p v-else-if="!pages.length" class="note">Este personaje no tiene ficha.</p>
   <template v-if="pages.length && pj.data.value">
     <p v-if="canEdit && pj.data.value.camposNuevos?.length" class="note row"><span class="grow">El modelo tiene campos nuevos.</span><button class="btn" :disabled="updating" @click="update">Añadirlos</button></p>
+    <CharacterMove v-if="canEdit && md.data.value?.migracion" :id="id" :name="pj.data.value.nombre" :game="game" :move="md.data.value.migracion" @done="migrated" />
     <div v-if="pages.length > 1" class="chips" style="margin-bottom: 8px"><button v-for="(x, i) in pages" :key="x.id" class="chip" :class="{ on: at === Number(i) }" @click="at = Number(i)">{{ x.titulo || `Página ${Number(i) + 1}` }}</button></div>
     <label class="c soft"><input v-model="filled" type="checkbox" />Solo campos rellenos</label>
     <div v-if="options" class="note" role="group" aria-label="Elige la tirada"><div class="chips"><button v-for="(o, i) in options" :key="i" class="chip" @click="emit('roll', o); options = null"><Icon n="dice" />{{ o.motivo }} <span class="soft">{{ o.formula }}</span></button><button class="btn quiet" @click="options = null">Cancelar</button></div></div>
     <p v-if="!groups.length" class="note">No hay nada relleno en esta página.<template v-if="canEdit"> Desmarca la casilla para completarla.</template></p>
-    <section v-for="g in groups" :key="`${id}-${g.id}`" style="margin-top: 14px">
+    <div :class="{ bg: back }" :style="back ?? undefined"><section v-for="g in groups" :key="`${id}-${g.id}`" :class="{ bg: hasBg(g) }" :style="[{ marginTop: '14px' }, hasBg(g) ? bgStyle(g) : {}]">
       <h3 v-if="g.titulo && (g.mostrarTitulo !== false || g.list)" style="font-size: 13px; margin-bottom: 4px">{{ g.titulo }}</h3>
       <SheetList v-if="g.list" :character="pj.data.value" :group="g" :game="game" :editable="canEdit" :rollable="canRoll" @change="refresh" @items="setItems(g.id, $event)" @roll="roll" />
       <div v-else class="rows"><SheetField v-for="c in g.rows" :key="c.id" :field="c" :info="info(c)" :editable="canEdit" :rollable="canRoll" :save="save" @roll="roll(c)" /></div>
-    </section>
+    </section></div>
   </template>
 </template>
-<style scoped>.rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 22px }</style>
+<style scoped>.bg { padding: 12px 14px; border-radius: 10px } .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 22px }</style>

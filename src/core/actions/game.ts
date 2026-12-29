@@ -32,6 +32,7 @@ export const game: Area = {
     /^\/api\/fichas\/modelo\/listado(\/(ver\/\d+|reglamentos|creadores))?(\?|$)/, /^\/api\/fichas\/modelo\/(relaciones|valores-campos)\/\d+(\?ids=[\d,]+)?$/, /^\/api\/fichas\/modelo\/importar\/titulo-disponible\?/,
     /^\/api\/fichas\/lista\/(get-lista|nuevo-item|destinos)\/\d+\/\d+(\?partida=\d+)?$/, /^\/personajes\/tiradas-personaje\/\d+$/,
     /^\/personajes\/api\/acciones-partida\/\d+\/\d+$/, /^\/personajes\/biblioteca\/api\/(ficha\/\d+|editar\/\d+|destinos\?.*)$/, /^\/reglamentos\/get$/,
+    /^\/api\/fichas\/modelo\/migracion\/previo\/\d+\/\d+$/, /^\/api\/fichas\/personaje\/migracion\/\d+\/perdidas$/,
     /^\/partidas\/buscar-texto\?id_partida=\d+&texto_buscar=[^&]+&tipo=(mensaje|escena|personaje|anexo|tablero|combate)&pg=\d+$/,
   ],
   actions: {
@@ -89,10 +90,17 @@ export const game: Area = {
     importItems: (character, group, json: string) => ({ method: 'POST', path: `${LIST}/importar-items`, form: [...item(character, group), ['contenido', json]] }),
 
     // Modelos de ficha
-    saveModel: (basics: any, pages: unknown[], removed: unknown) => ({
+    /** `metas` y `data` van a la par: cada fondo nuevo, con el campo donde lo espera la web. */
+    saveModel: (basics: any, pages: unknown[], removed: unknown, metas: (FileInfo & { field: string })[] = [], ...data: Uint8Array[]) => ({
       method: 'POST', path: `${MODEL}/save`,
-      form: [['basicos', JSON.stringify(basics)], ['paginas', JSON.stringify(pages)], ['eliminados', JSON.stringify(basics.id ? removed : {})], ['eliminar_fondo', '0'], ['aplicar_fondo_intensidad', '0']],
+      form: [['basicos', JSON.stringify(basics)], ['paginas', JSON.stringify(pages)], ['eliminados', JSON.stringify(basics.id ? removed : {})], ['eliminar_fondo', basics.eliminarFondo ? '1' : '0'], ['aplicar_fondo_intensidad', basics.aplicarFondoIntensidad ? '1' : '0']],
+      files: metas.flatMap((x, i) => { if (!/^fondo(_(pagina|grupo)_[\w-]+)?$/.test(x.field)) throw new Error('Fondo no válido'); return file(x.field, x, data[i]) }),
     }),
+    /** Pasa todos los personajes de un modelo a su nueva versión, con aviso y plazo. */
+    startMove: (from, to) => ({ method: 'POST', path: `${MODEL}/migracion/iniciar`, form: [['origen', n(from)], ['destino', n(to)]] }),
+    stopMove: (id) => ({ method: 'POST', path: `${MODEL}/migracion/cancelar`, form: [['migracion', n(id)]] }),
+    /** «migrar» cambia el personaje sin vuelta atrás; «probar» crea una copia para verla. */
+    moveCharacter: (id, how) => ({ method: 'POST', path: `/api/fichas/personaje/migracion/${n(id)}/${pick(how, ['migrar', 'probar'])}` }),
     removeModel: (id) => ({ method: 'POST', path: `${MODEL}/borrar`, form: [['id_ficha', n(id)]] }),
     duplicateModel: (id) => ({ path: `/personajes/duplicar/${n(id)}` }),
     exportModel: (id) => ({ path: `${MODEL}/exportar/${n(id)}` }),

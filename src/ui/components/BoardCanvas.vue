@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { cellAt, distance, figAt, fit as fitCam, keep, markAt, seen, snap, snapMark, strokeHit, thin, zoomAt, type Board, type Cam, type Cell, type Fig, type Fog, type Mark, type Paint, type Shape, type Stroke } from '../lib/board'
-import { draw, FogMask, Pics, type Measure, type Ping, type Scene } from '../lib/board-draw'
+import { cardAt, cellAt, distance, figAt, fit as fitCam, keep, markAt, seen, snap, snapMark, strokeHit, thin, zoomAt, type Board, type Cam, type Card, type Cell, type Fig, type Fog, type Mark, type Paint, type Shape, type Stroke } from '../lib/board'
+import { cardRatio, draw, FogMask, Pics, type Measure, type Ping, type Scene } from '../lib/board-draw'
 
-export type Tool = { kind: 'hand' | 'measure' | 'erase' } | { kind: 'draw'; shape: Shape; color: string; width: number; fill: boolean } | { kind: 'fog'; paint: Omit<Paint, 'points'> } | { kind: 'place'; template: Mark } | { kind: 'add' }
-const p = defineProps<{ board: Board; figs: Fig[]; marks: Mark[]; strokes: Stroke[]; fog: Fog | null; pending: Paint[]; tool: Tool; sel: number[]; mark: number; active: boolean }>()
+export type Tool = { kind: 'hand' | 'measure' | 'erase' } | { kind: 'draw'; shape: Shape; color: string; width: number; fill: boolean } | { kind: 'fog'; paint: Omit<Paint, 'points'> } | { kind: 'place'; template: Mark } | { kind: 'add' } | { kind: 'card' }
+const p = defineProps<{ board: Board; figs: Fig[]; marks: Mark[]; strokes: Stroke[]; fog: Fog | null; pending: Paint[]; tool: Tool; sel: number[]; mark: number; cards: Card[]; cardW: number; card: number; active: boolean }>()
 const emit = defineEmits<{
   select: [ids: number[]]; mark: [id: number]; open: [id: number]; move: [list: { id: number; x: number; y: number }[], slow: boolean]; moving: [id: number, x: number, y: number]; moveMark: [id: number, x: number, y: number]; movingMark: [id: number, x: number, y: number]
+  card: [id: number]; moveCard: [id: number, x: number, y: number]
   stroke: [s: Omit<Stroke, 'id'>]; erase: [id: number]; paint: [p: Paint]; place: [x: number, y: number]; measure: [ini: Cell, fin: Cell]; unmeasure: []; ping: [x: number, y: number]; cancel: []; remove: []
 }>()
 const box = ref<HTMLElement>(), cv = ref<HTMLCanvasElement>(), cursor = ref('grab'), zoom = ref(1)
@@ -15,7 +16,7 @@ const mask = new FogMask(), pics = new Pics(() => dirty()), moved = new Map<stri
 let cam: Cam = { x: 0, y: 0, z: 1 }, w = 0, h = 0, dpr = 1, frame = 0, placed = false, whole = true
 let hover: Scene['hover'] = null, draft: Stroke | null = null, rect: Scene['rect'] = null, measuring: Scene['measure'] = null, brush: Scene['brush'] = null, ghost: Scene['ghost'] = null
 const measures: Measure[] = [], pings: Ping[] = []
-type Drag = { kind: 'pan' | 'figs' | 'mark' | 'rect' | 'draw' | 'fog' | 'measure' | 'click'; id?: number; sx: number; sy: number; wx: number; wy: number; on: boolean; from?: Map<number, { x: number; y: number }>; points?: [number, number][] }
+type Drag = { kind: 'pan' | 'figs' | 'mark' | 'rect' | 'draw' | 'fog' | 'measure' | 'click' | 'card'; id?: number; sx: number; sy: number; wx: number; wy: number; on: boolean; from?: Map<number, { x: number; y: number }>; points?: [number, number][] }
 let drag: Drag | null = null
 
 const dirty = () => { frame ||= requestAnimationFrame(paint) }
@@ -24,7 +25,7 @@ function paint(now: number) {
   const x = cv.value?.getContext('2d')
   if (!x || !p.active || !w) return
   for (const l of [measures, pings] as any[][]) for (let i = l.length; i--;) if ((l[i].until ?? l[i].from + 1400) < now) l.splice(i, 1)
-  draw(x, { board: p.board, figs: visible(), marks: p.marks, strokes: p.strokes, fog: mask, cam, w, h, dpr, sel: new Set(p.sel), mark: p.mark, hover, moved, draft, rect, measure: measuring, measures, pings, brush, ghost }, pics, now)
+  draw(x, { board: p.board, figs: visible(), marks: p.marks, strokes: p.strokes, fog: mask, cam, w, h, dpr, sel: new Set(p.sel), mark: p.mark, cards: p.cards, cardW: p.cardW, card: p.card, hover, moved, draft, rect, measure: measuring, measures, pings, brush, ghost }, pics, now)
   if (pings.length || measures.some((m) => m.until - now < 1000)) dirty()
   else if (measures.length) { clearTimeout(wake); wake = setTimeout(dirty, Math.min(...measures.map((m) => m.until)) - now - 1000) }
 }
@@ -41,6 +42,8 @@ watch([() => p.figs, () => p.sel], () => {
 watch(() => p.marks, () => { if (!drag) moved.clear(); dirty() })
 watch(() => p.strokes, () => { if (!drag) moved.clear(); dirty() })
 watch(() => p.mark, dirty)
+watch(() => p.cards, () => { if (!drag) moved.clear(); dirty() })
+watch([() => p.cardW, () => p.card], dirty)
 watch([() => p.fog, () => p.pending, () => [p.board.ancho_px, p.board.alto_px]], () => { mask.set(p.board, p.fog, p.pending); dirty() }, { immediate: true })
 watch(() => p.board, (b, old) => { if (b.id !== old.id || b.ancho_px !== old.ancho_px) fit(); dirty() })
 watch(() => p.active, (a) => { if (a) { size(); dirty() } })
@@ -84,10 +87,12 @@ const veiled = (x: number, y: number) => !p.board.es_director && mask.covers(x, 
 const target = (x: number, y: number) => {
   if (veiled(x, y)) return {}
   const f = figAt(p.board, visible(), x, y)
-  return f ? { f } : { m: markAt(p.board, p.marks.filter((m) => m.visible || m.permiso), x, y) }
+  if (f) return { f }
+  const c = cardAt(p.cards, p.cardW, (k) => cardRatio(k, pics), x, y)
+  return c ? { c } : { m: markAt(p.board, p.marks.filter((m) => m.visible || m.permiso), x, y) }
 }
 const mine = (s: Stroke) => p.board.es_director || s.usuario_id === p.board.usuario_id
-const look = (t: { f?: Fig; m?: Mark } = {}) => { cursor.value = drag?.kind === 'pan' && drag.on ? 'grabbing' : space ? 'grab' : p.tool.kind !== 'hand' ? 'crosshair' : t.f || t.m ? 'pointer' : 'grab' }
+const look = (t: { f?: Fig; m?: Mark; c?: Card } = {}) => { cursor.value = drag?.kind === 'pan' && drag.on ? 'grabbing' : space ? 'grab' : p.tool.kind !== 'hand' ? 'crosshair' : t.f || t.m || t.c ? 'pointer' : 'grab' }
 
 function down(e: PointerEvent) {
   cv.value!.setPointerCapture(e.pointerId);
@@ -101,11 +106,12 @@ function down(e: PointerEvent) {
   else if (t.kind === 'fog') { d.kind = 'fog'; d.on = true; const q = inBoard(x, y); d.points = [[Math.round(q.x), Math.round(q.y)]]; mask.stamp(p.board, { ...t.paint, points: d.points }) }
   else if (t.kind !== 'hand') d.kind = 'click'
   else {
-    const { f, m } = target(x, y)
+    const { f, m, c } = target(x, y)
     if (f) {
       d.id = f.id
       if (f.permiso) { d.kind = 'figs'; const ids = p.sel.includes(f.id) ? p.sel : [f.id]; d.from = new Map(visible().filter((q) => ids.includes(q.id) && q.permiso).map((q) => [q.id, { x: q.posX, y: q.posY }])) } else d.kind = 'click'
     } else if (m) { d.id = m.id; d.kind = m.permiso && !m.fijo ? 'mark' : 'click'; d.from = new Map([[m.id, { x: m.posX, y: m.posY }]]) }
+    else if (c) { d.id = c.id; d.kind = 'card'; d.from = new Map([[c.id, { x: c.posX, y: c.posY }]]) }
     else if (e.shiftKey) d.kind = 'rect'
   }
   look(); dirty()
@@ -118,7 +124,7 @@ function move(e: PointerEvent) {
   }
   if (!d) {
     const old = hover
-    if (t.kind === 'hand') { const q = target(x, y); hover = q.f ?? q.m ?? null; look(q) } else hover = null
+    if (t.kind === 'hand') { const q = target(x, y); hover = q.f ?? q.c ?? q.m ?? null; look(q) } else hover = null
     if (t.kind === 'fog') { brush = { p: { ...t.paint, points: [] }, ...inBoard(x, y) }; dirty() }
     if (t.kind === 'place') { const q = t.template.ajustarGrid ? snapMark(p.board, t.template, x, y) : { x, y }; ghost = { t: t.template, ...q }; dirty() }
     if (old !== hover) dirty()
@@ -129,6 +135,7 @@ function move(e: PointerEvent) {
   if (d.kind === 'pan') { set({ z: cam.z, x: cam.x + sx - d.sx, y: cam.y + sy - d.sy }); d.sx = sx; d.sy = sy; return }
   if (d.kind === 'figs') for (const [id, q] of d.from!) moved.set(`f${id}`, { x: q.x + dx, y: q.y + dy })
   else if (d.kind === 'mark') { const q = d.from!.get(d.id!)!; moved.set(`m${d.id}`, { x: q.x + dx, y: q.y + dy }) }
+  else if (d.kind === 'card') { const q = d.from!.get(d.id!)!; moved.set(`c${d.id}`, { x: q.x + dx, y: q.y + dy }) }
   else if (d.kind === 'rect') rect = [Math.min(d.wx, x), Math.min(d.wy, y), Math.abs(dx), Math.abs(dy)]
   else if (d.kind === 'measure') measuring = { ini: measuring!.ini, fin: cellAt(p.board, x, y) }
   else if (d.kind === 'draw' && draft) {
@@ -161,12 +168,13 @@ function up(e: PointerEvent) {
     if (e.button) { /* solo desplaza */ }
     else if (d.kind === 'measure') { measuring = null; emit('unmeasure') }
     else if (t.kind === 'place') { const q = t.template.ajustarGrid ? snapMark(p.board, t.template, x, y) : { x, y }; emit('place', Math.round(q.x), Math.round(q.y)) }
+    else if (t.kind === 'card') { const q = inBoard(x, y); emit('place', Math.round(q.x), Math.round(q.y)) }
     else if (t.kind === 'add') { const c = cellAt(p.board, x, y); emit('place', Math.max(0, p.board.grid_left + (c.x - 1) * p.board.grid_ancho), Math.max(0, p.board.grid_top + (c.y - 1) * p.board.grid_alto)) }
     else if (t.kind === 'erase') { const s = p.strokes.findLast((q) => mine(q) && strokeHit(q, x, y, 6 / cam.z)); if (s) emit('erase', s.id) }
     else if (t.kind === 'hand') {
       const q = target(x, y)
-      if (q.f) { emit('mark', 0); emit('select', add ? (p.sel.includes(q.f.id) ? p.sel.filter((i) => i !== q.f!.id) : [...p.sel, q.f.id]) : [q.f.id]) }
-      else { emit('select', []); emit('mark', q.m?.id ?? 0) }
+      if (q.f) { emit('mark', 0); emit('card', 0); emit('select', add ? (p.sel.includes(q.f.id) ? p.sel.filter((i) => i !== q.f!.id) : [...p.sel, q.f.id]) : [q.f.id]) }
+      else { emit('select', []); emit('mark', q.m?.id ?? 0); emit('card', q.c?.id ?? 0) }
     }
   } else if (d.kind === 'figs') {
     // Con varias, se ajusta la que se ha cogido y las demás conservan la formación.
@@ -176,6 +184,9 @@ function up(e: PointerEvent) {
   } else if (d.kind === 'mark') {
     const m = p.marks.find((q) => q.id === d.id), to = moved.get(`m${d.id}`)!
     if (m) { const q = m.ajustarGrid ? snapMark(p.board, m, to.x, to.y) : to; emit('moveMark', m.id, Math.round(q.x), Math.round(q.y)) }
+  } else if (d.kind === 'card') {
+    const q = moved.get(`c${d.id}`)!, to = inBoard(q.x, q.y)
+    emit('moveCard', d.id!, Math.round(to.x), Math.round(to.y)); emit('card', d.id!)
   } else if (d.kind === 'rect' && rect) {
     const [a, b, rw, rh] = rect, W = p.board.grid_ancho, H = p.board.grid_alto
     emit('mark', 0); emit('select', visible().filter((f) => f.permiso && f.posX < a + rw && f.posX + W * f.tam > a && f.posY < b + rh && f.posY + H * f.tam > b).map((f) => f.id)); rect = null
@@ -191,7 +202,7 @@ const mid = () => { const v = [...touches.values()], a = v[0], b = v[1] ?? a; re
 function twice(e: MouseEvent) {
   if (p.tool.kind !== 'hand') return
   const { x, y } = at(e), q = target(x, y)
-  if (q.f) emit('open', q.f.id); else if (!q.m && x >= 0 && y >= 0 && x <= p.board.ancho_px && y <= p.board.alto_px) { ping(x, y); emit('ping', Math.round(x), Math.round(y)) }
+  if (q.f) emit('open', q.f.id); else if (!q.m && !q.c && x >= 0 && y >= 0 && x <= p.board.ancho_px && y <= p.board.alto_px) { ping(x, y); emit('ping', Math.round(x), Math.round(y)) }
 }
 function wheel(e: WheelEvent) {
   const { sx, sy } = at(e), k = e.deltaMode ? 30 : 1

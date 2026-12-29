@@ -1,18 +1,19 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { act, api, on } from './api'
-import { board as asBoard, fig as asFig, figures, fogRects, uncovered, mark as asMark, said, type Board, type Cell, type Fig, type Fog, type Mark, type Paint, type Stroke, type Template, type Turn } from './board'
+import { board as asBoard, card as asCard, fig as asFig, figures, fogRects, uncovered, mark as asMark, said, type Board, type Card, type Cell, type Fig, type Fog, type Mark, type Paint, type Stroke, type Template, type Turn } from './board'
 import { boardLive, type BoardEvent } from './board-live'
 import { open, toast, type Tab } from './store'
 
 type LoadMode = boolean | 'background'
 
-export interface Hooks { ping(x: number, y: number): void; measure(who: number, ini: Cell | null, fin?: Cell): void; look(zoom: number, left: number, top: number): void; rolls(ids: number[] | null): void }
+export interface Hooks { ping(x: number, y: number): void; measure(who: number, ini: Cell | null, fin?: Cell): void; music(state: unknown): void; look(zoom: number, left: number, top: number): void; rolls(ids: number[] | null): void }
 
 /** Estado y escrituras de un tablero. La vista solo pinta y llama a estas funciones. */
 export function useBoard(p: { tab: Tab; active: boolean }, hooks: Hooks) {
   const id = Number(p.tab.ref)
   const board = shallowRef<Board | null>(null), figs = shallowRef<Fig[]>([]), marks = shallowRef<Mark[]>([]), strokes = shallowRef<Stroke[]>([]), fog = shallowRef<Fog | null>(null), pending = shallowRef<Paint[]>([])
   const turn = shallowRef<Turn | null>(null), turns = ref<number[]>([]), at = ref(0), locked = ref(true), error = ref(''), up = ref(false), busy = ref(false)
+  const cards = shallowRef<Card[]>([]), cardW = ref(200), onBoard = shallowRef<Record<string, number[]>>({}), held = ref(0)
   const gm = computed(() => !!board.value?.es_director)
 
   // ---------- lectura ----------
@@ -29,15 +30,33 @@ export function useBoard(p: { tab: Tab; active: boolean }, hooks: Hooks) {
   let edits = 0, writing = 0, gone = false, last = 0, again: any
   const soon = (ms = 2500) => { clearTimeout(again); again = setTimeout(() => { if (p.active && !gone) refresh() }, ms) }
   const num = () => at.value
-  const readTurn = (now: LoadMode = false, n = num()) => take('turn', `/combates/get-combate/${board.value!.combate_id}?ligero=1&turno=${n}`, (d) => {
-    const c = d.combate
-    if (!c) return
-    turns.value = c.numeros ?? []; turn.value = c.turno; at.value = Number(c.turno?.numero ?? 0)
-    figs.value = figures(c.turno).filter((f) => f.en_tablero !== false)
-  }, now)
+  const readFigs = (now: LoadMode = false, n = 0) => take('figs', `/tableros3/get-figuras/${id}/${n}`, (d) => { figs.value = d.acciones.map(asFig) }, now)
+  /** Quien no participa en el combate ve el tablero, pero la web no le da el turno: se usa el último que declara el tablero. */
+  const barred = ref(false)
+  const readBarred = (now: LoadMode, n: number) => { turns.value = []; turn.value = null; at.value = n || Number(board.value!.turnos) || 0; return readFigs(now, at.value) }
+  async function readTurn(now: LoadMode = false, n = num()): Promise<void> {
+    if (barred.value) return readBarred(now, n)
+    try {
+      await take('turn', `/combates/get-combate/${board.value!.combate_id}?ligero=1&turno=${n}`, (d) => {
+        const c = d.combate
+        if (!c) return
+        turns.value = c.numeros ?? []; turn.value = c.turno; at.value = Number(c.turno?.numero ?? 0)
+        figs.value = figures(c.turno).filter((f) => f.en_tablero !== false)
+      }, now)
+    } catch (e: any) {
+      if (gm.value || !/permiso/i.test(e.message)) throw e
+      barred.value = true; offs.get('turn')?.(); paths.delete('turn')
+      await readBarred(now, n)
+    }
+  }
   const readFog = (now: LoadMode = false) => take('fog', `/tableros3/get-capa-niebla/${id}/${num()}`, (d) => { fog.value = d }, now)
   const readStrokes = (now: LoadMode = false) => take('strokes', `/tableros3/get-trazos/${id}/${num()}`, (d) => { strokes.value = d.trazos ?? []; locked.value = d.bloqueado !== false }, now)
   const readMarks = () => take('marks', `/tableros3/get-marcadores/${id}`, (d) => { marks.value = d.marcadores_posicion.map(asMark) }, 'background')
+  /** Las cartas van con el turno: sin combate no hay turnos y la web no las admite. */
+  const readCards = async (now: LoadMode = false) => {
+    if (!at.value || !board.value?.partida_id) { offs.get('cards')?.(); paths.delete('cards'); cards.value = []; onBoard.value = {}; return }
+    await take('cards', `/mazos/api/tablero/${id}/cartas?turno=${num()}`, (d) => { cards.value = (d.cartas ?? []).map(asCard); cardW.value = Number(d.ancho) || 200; onBoard.value = d.iniciales ?? {}; if (!cards.value.some((c) => c.id === held.value)) held.value = 0 }, now)
+  }
   const readBoard = (now: LoadMode = false) => take('board', `/tableros3/get-tablero/${id}`, (d) => {
     if (!d.tablero) throw new Error(d.mensaje || 'No se ha podido abrir el tablero.')
     const old = board.value, b = asBoard(d.tablero)
@@ -46,12 +65,13 @@ export function useBoard(p: { tab: Tab; active: boolean }, hooks: Hooks) {
     p.tab.title = b.titulo; p.tab.game = b.partida_id || p.tab.game
   }, now)
   async function load(now: LoadMode = false) {
-    error.value = ''; busy.value = true
+    error.value = ''; busy.value = true; barred.value = false
     try {
       await readBoard(now)
       if (board.value!.combate_id) await readTurn(now)
-      else await take('figs', `/tableros3/get-figuras/${id}/0`, (d) => { figs.value = d.acciones.map(asFig) }, now)
-      await Promise.all([readFog(now), readStrokes(now)])
+      else await readFigs(now)
+      // Sin cartas el tablero sigue valiendo.
+      await Promise.all([readFog(now), readStrokes(now), readCards(now).catch(() => {})])
       last = Date.now()
     } catch (e: any) { if (board.value) toast(e.message, true); else error.value = e.message } finally { busy.value = false }
   }
@@ -60,11 +80,11 @@ export function useBoard(p: { tab: Tab; active: boolean }, hooks: Hooks) {
   async function refresh() {
     if (!board.value || writing || gone) return
     last = Date.now()
-    const b = board.value, extra = [() => readFog('background'), () => readStrokes('background'), readMarks][round++ % 3]
+    const b = board.value, extra = [() => readFog('background'), () => readStrokes('background'), readMarks, () => readCards('background')][round++ % 4]
     const before = num()
     try {
       await Promise.all([b.combate_id ? readTurn('background', following ? 0 : before) : 0, extra()])
-      if (num() !== before) await Promise.all([readFog('background'), readStrokes('background')])
+      if (num() !== before) await Promise.all([readFog('background'), readStrokes('background'), readCards('background').catch(() => {})])
     } catch { /* ya lo avisa la aplicación */ }
   }
   /** Mientras se mire el último turno, se pasa solo al siguiente. */
@@ -75,7 +95,7 @@ export function useBoard(p: { tab: Tab; active: boolean }, hooks: Hooks) {
     pick([]); busy.value = true
     try {
       const mode = tell ? true : 'background'
-      at.value = n; await Promise.all([readTurn(mode, n), readFog(mode), readStrokes(mode)])
+      at.value = n; await Promise.all([readTurn(mode, n), readFog(mode), readStrokes(mode), readCards(mode).catch(() => {})])
       if (tell && gm.value) live.send({ evento: 'nuevo-turno', turnoNumero: n })
     } catch (e: any) { toast(e.message, true) } finally { busy.value = false }
   }
@@ -235,6 +255,23 @@ export function useBoard(p: { tab: Tab; active: boolean }, hooks: Hooks) {
   async function dropMark(mid: number) { drop(`mark:${mid}`); if (await write('delMark', [mid])) { marks.value = marks.value.filter((m) => m.id !== mid); marked.value = 0; live.send({ evento: 'borrar-marcador', marcador_id: mid }) } }
   function adjusted(l: any[]) { if (l?.length) { l.map(asMark).forEach(putMark); live.send({ evento: 'refrescar-marcadores' }) } }
 
+  // Cartas
+  const dealt = () => live.send({ evento: 'refrescar-cartas' })
+  async function placeCard(pile: number, cid: number, x: number, y: number) {
+    const r = await write('putCard', [id, pile, cid, x, y, num()], 'carta')
+    if (r) { dealt(); await readCards(true).catch(() => soon()) }
+    return !!r
+  }
+  async function moveCard(cid: number, x: number, y: number) {
+    const old = cards.value.find((c) => c.id === cid)
+    if (!old) return
+    // La que se mueve queda encima, como en una mesa.
+    cards.value = [...cards.value.filter((c) => c !== old), { ...old, posX: x, posY: y }]
+    if (await write('moveCard', [id, cid, x, y], undefined, () => { cards.value = cards.value.map((c) => (c.id === cid ? old : c)) })) dealt()
+  }
+  async function dropCard(cid: number) { if (await write('dropCard', [id, cid])) { cards.value = cards.value.filter((c) => c.id !== cid); held.value = 0; dealt(); readCards(true).catch(() => {}) } }
+  function setCardWidth(w: number) { const old = cardW.value; cardW.value = w; later('cards', async () => { const r = await write('cardWidth', [id, w], 'ancho', () => { cardW.value = old }); if (r) { cardW.value = Number(r.ancho) || w; dealt() } }, 600) }
+
   // ---------- en directo ----------
   const live = boardLive(id)
   live.onUp((v) => { const was = up.value; up.value = v; if (v && !was && last && Date.now() - last > 10_000) soon(500) })
@@ -258,6 +295,8 @@ export function useBoard(p: { tab: Tab; active: boolean }, hooks: Hooks) {
       case 'refrescar-marcadores': ask('marks', readMarks); break
       case 'refrescar-capa-niebla': ask('fog', () => readFog('background')); break
       case 'refrescar-trazos': ask('strokes', () => readStrokes('background')); break
+      case 'refrescar-cartas': ask('cards', () => readCards('background')); break
+      case 'musica-estado': hooks.music(e.estado); break
       case 'bloqueo-dibujo': locked.value = !!e.bloqueado; break
       case 'combate-actualizado': if (Number(e.turnoNumero) === num()) ask('turn', () => readTurn('background')); break
       case 'nuevo-combatiente': case 'participante-eliminado': case 'accion-renombrada': ask('turn', () => readTurn('background')); break
@@ -280,6 +319,6 @@ export function useBoard(p: { tab: Tab; active: boolean }, hooks: Hooks) {
   const clear = computed(() => (gm.value || !fog.value?.activa ? null : fogRects(fog.value)))
   /** Tapada por la niebla: puede salir en la lista del turno, pero no se dice dónde está. */
   const veiled = (f: Fig) => !!clear.value && !f.permiso && !uncovered(clear.value, f.posX + (board.value!.grid_ancho * f.tam) / 2, f.posY + (board.value!.grid_alto * f.tam) / 2)
-  return { id, board, figs, veiled, marks, strokes, fog, pending, turn, turns, at, locked, error, busy, up, gm, sel, one, marked, theMark, pick, load, goTurn, move, resize, rotate, show, addState, dropState, life, done, remove, add, addTurn, delTurn, initiatives, setFog, paint, addStroke, erase, lock, templates, place, setMark, dropMark, adjusted, readBoard, live }
+  return { id, board, figs, veiled, marks, strokes, fog, pending, turn, turns, at, barred, locked, error, busy, up, gm, sel, one, marked, theMark, pick, load, goTurn, move, resize, rotate, show, addState, dropState, life, done, remove, add, addTurn, delTurn, initiatives, setFog, paint, addStroke, erase, lock, templates, place, setMark, dropMark, adjusted, cards, cardW, onBoard, held, placeCard, moveCard, dropCard, setCardWidth, readBoard, live }
 }
 export type BoardStore = ReturnType<typeof useBoard>
