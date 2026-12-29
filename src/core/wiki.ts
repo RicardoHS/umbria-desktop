@@ -21,6 +21,9 @@ export function characterKind(c: any): 'pj' | 'pnj' {
 
 /** Une el reparto visible con las fichas anotadas sin sustituir sus nombres, imágenes o notas. */
 export function characterEntries(game: number, own: Entry[], ...sources: any[]): Entry[] {
+  return mergeCharacters(game, own, sources, true)
+}
+export function mergeCharacters(game: number, own: Entry[], sources: any[], portraits: boolean): Entry[] {
   const roster = new Map<number, any>()
   for (const source of sources) {
     const rows = Array.isArray(source) ? source : [source?.personajes, source?.pjs].filter(Array.isArray).flat()
@@ -28,17 +31,23 @@ export function characterEntries(game: number, own: Entry[], ...sources: any[]):
     for (const c of [...rows, ...npcs]) {
       const id = Number(c?.id_personaje ?? c?.id)
       if (!Number.isSafeInteger(id) || id <= 0 || !c?.nombre?.trim?.()) continue
-      roster.set(id, { ...roster.get(id), ...c, id })
+      const prev = roster.get(id)
+      roster.set(id, { ...prev, ...c, id, imagen: c.imagen || c.url_imagen || prev?.imagen })
     }
   }
   const entries = own.map(e => ({ ...e }))
-  const cast = [...roster.values()]
-  const duplicates = (name: string) => cast.filter(c => fold(c.nombre.trim()) === fold(name)).length > 1
+  const names = new Map<string, number>(), images = new Map<string, number>()
+  for (const c of roster.values()) {
+    const n = fold(c.nombre.trim()), k = portraits ? portraitKey(c.imagen) : ''
+    names.set(n, (names.get(n) ?? 0) + 1)
+    if (k) images.set(k, (images.get(k) ?? 0) + 1)
+  }
+  const duplicates = (name: string) => (names.get(fold(name)) ?? 0) > 1
   for (const c of roster.values()) {
     const name = c.nombre.trim()
-    const image = portraitKey(c.imagen)
+    const image = portraits ? portraitKey(c.imagen) : ''
     const free = entries.filter(e => !e.char && (e.kind === 'pj' || e.kind === 'pnj'))
-    const matching = image && cast.filter(x => portraitKey(x.imagen) === image).length === 1
+    const matching = image && images.get(image) === 1
       ? free.filter(e => portraitKey(e.image) === image) : []
     const byName = free.filter(e => [e.name, ...e.aliases].some(n => fold(n) === fold(name)) &&
       (!image || !portraitKey(e.image) || image === portraitKey(e.image)))

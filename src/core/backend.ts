@@ -529,9 +529,14 @@ export class Backend {
         ids = list.filter(s => missing.has(s.id) && !wait(s.id)).map(s => s.id)
         // Lo aplazado que sigue incompleto se enseña como fallo, para que se vea y se pueda reintentar a mano.
         const gaps = new Set(this.db.missingScenes(game))
+        for (const id of current?.failed ?? []) if (missing.has(id)) gaps.add(id)
         failed.push(...list.filter(s => gaps.has(s.id) && wait(s.id)).map(s => s.id))
         complete = list.length - ids.length
-      } else ids = retry && current?.failed.length ? current.failed : (await this.scenes(game, true, true)).map((s) => s.id)
+      } else if (retry && current) {
+        ids = current.failed
+        // Se reintenta solo el subconjunto fallido. El indicador sigue midiendo la partida completa.
+        complete = current.progress.total - ids.length
+      } else ids = (await this.scenes(game, true, true)).map((s) => s.id)
       signal.throwIfAborted()
       const progress = { game, done: complete, total: ids.length + complete, failed: failed.length }
       this.indexes.set(game, { progress, failed })

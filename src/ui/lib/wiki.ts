@@ -4,7 +4,7 @@ import { look } from './look'
 import { thumbnails } from './portraits'
 import { debounce } from './util'
 import { reactive, shallowReactive, watch } from 'vue'
-import { characterEntries, matcher, type Entry, type Matcher } from '../../core/wiki'
+import { mergeCharacters, matcher, type Entry, type Matcher } from '../../core/wiki'
 import { api, on } from './api'
 
 export interface Book { hidden: string[]; entries: Entry[]; match: Matcher | null }
@@ -67,7 +67,7 @@ async function load(game: number) {
   const compare = look.scene.autoWiki && look.scene.portraits
   const stale = () => loading.get(game) !== seq
   const publish = (pixels?: Pixels) => {
-    let entries = characterEntries(game, own, extra, main)
+    let entries = mergeCharacters(game, own, [extra, main], compare)
     if (data && look.scene.autoWiki) {
       entries = withSuggestions(entries, data.terms.filter(t => t.kind === 'pnj'), dismissed)
       if (compare) attachPortraits(entries, data.faces, pixels)

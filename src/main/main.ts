@@ -243,7 +243,7 @@ function createWindow(hidden = false) {
     wc.on('zoom-changed', (_, d) => send('zoomStep', d === 'in' ? 1 : -1))
     // Los atajos de la aplicación siguen valiendo con el foco dentro de la página.
     wc.on('before-input-event', (e, i) => {
-      if (i.type !== 'keyDown') return
+      if (i.type !== 'keyDown' || !(i.control || i.meta || i.alt || /^F\d+$/.test(i.key))) return
       const key = { key: i.key, ctrlKey: i.control, metaKey: i.meta, shiftKey: i.shift, altKey: i.alt }
       if (!webShortcut(key, on?.backend.pref('look')?.bindings)) return
       e.preventDefault()

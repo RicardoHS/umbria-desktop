@@ -328,7 +328,7 @@ it('no duplica índices y reintenta solo la escena fallida', async () => {
   expect(web.log.filter(x => x.includes('refresh-escenas'))).toHaveLength(1)
   expect(web.log.filter(x => x.includes('/7/mensajes'))).toHaveLength(1)
   expect(web.log.filter(x => x.includes('/8/mensajes'))).toHaveLength(2)
-  expect(b.indexStatus()).toEqual([{ game: 1, total: 1, done: 1, failed: 0 }])
+  expect(b.indexStatus()).toEqual([{ game: 1, total: 2, done: 2, failed: 0 }])
 })
 
 it('la espera HTTP por fecha no se acorta si otra petición falla al mismo tiempo', async () => {

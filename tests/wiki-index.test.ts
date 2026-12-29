@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Backend } from '../src/core/backend'
 import { attachPortraits, portraitKey, similar } from '../src/core/portraits'
-import { characterEntries, cleanEntry, matcher } from '../src/core/wiki'
+import { characterEntries, cleanEntry, matcher, mergeCharacters } from '../src/core/wiki'
 import { withSuggestions, WikiIndex } from '../src/core/wiki-index'
 import { FakeUmbria, memorySql } from './helpers'
 
@@ -23,6 +23,14 @@ describe('enciclopedia automática', () => {
     expect(list.filter(x => x.name === 'Castillo de Bruma' || x.name === 'astrolabio')).toEqual([])
     expect(list[0]).toBe(note)
   })
+  it('separa la preposición y el artículo de los nombres compuestos', () => {
+    const index = new WikiIndex()
+    for (const id of [1, 2]) index.add({ id, scene: 2, author: 'Ella', text: 'En el Castillo del Eco quedaban los Hombres de la Niebla.' })
+    expect(index.entries(1)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'Castillo del Eco', kind: 'lugar' }),
+      expect.objectContaining({ name: 'Hombres de la Niebla', kind: 'grupo' }),
+    ]))
+  })
   it('solo lee lo descargado para esta partida y elimina propuestas al borrar los mensajes', async () => {
     const web = new FakeUmbria(), b = new Backend(memorySql(), web.transport, () => {})
     b.db.putPage(8, 1, 1, { escena: { title: 'R' }, partida: { id: 1 }, pages: 1, messages: 1 },
@@ -40,6 +48,9 @@ describe('enciclopedia automática', () => {
     const cast = characterEntries(1, [note], [{ id: 8, nombre: 'Alex', imagen: '/b.png' }, { id: 9, nombre: 'Alex', imagen: '/a.png' }])
     expect(cast.map(c => c.char)).toEqual([9, 8])
     expect(note.char).toBeUndefined()
+    const others = [[{ id: 8, nombre: 'Dora', imagen: '/a.png' }]]
+    expect(mergeCharacters(1, [note], others, false)).toHaveLength(2)
+    expect(mergeCharacters(1, [note], others, true)).toHaveLength(1)
     expect(matcher(cast)?.of('Alex')).toBeUndefined()
     attachPortraits(cast, [{ author: 'Lince', image: '/a.png?h=64' }, { author: 'Otro', image: '/a.png', char: 88 }])
     expect(cast[0].aliases).toEqual(['Lince'])

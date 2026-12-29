@@ -4,13 +4,25 @@ import type { Entry, WikiKind } from './wiki'
 
 export interface Passage { id: number; scene: number; author: string; text: string; role?: string; char?: number; image?: string }
 type Term = { name: string; kind: WikiKind; count: number; scenes: Set<number>; proper: boolean; named: boolean; last: number }
-const skip = new Set(('ahora aqui aunque asi bien buena buenas bueno buenos casi claro como con cuando cuanto donde desde despues entonces era entre eso esa ese esta estan estaba esto este estos ella ellos ellas gracias hace hasta habia hacia hay hola incluso luego mientras mira mucho nada nadie nosotros nuestro otra otro para pero porque puede pues quien quiero cuando siempre sobre solo tambien tampoco tanto tenia tiene todos toda todo todos tras una unos usted vamos vale vosotros vuestro ya cada algo pronto luego sin embargo cuando parece menos mejor ademas antes mas fuera mismo otro otra realmente tirada tiradas dados mensaje nota juego notas director turno escena partida off topic master jugadores acciones mirada momento cabeza ojos hacia tiempo mano manos cosas lugar parte mundo final nuevo nuevo hombre mujer noche paso lado puerta verdad estaba podia solo decir dijo pensar saber hacer tener seria donde ahora quizas ver parecia alguien lleva pasado rostro forma claro bastante primero largo').split(' '))
+const skip = new Set(`
+ acciones ademas ahora algo alguien antes apenas aquel aquella aqui asi asunto aun aunque bastante bien buena
+ buenas bueno buenos cabeza cada casi cercania cierto claro como con cosas cuando cuanto cuerpo dados decir
+ desde despues dia dijo director donde ella ellas ellos embargo entonces entre era esa escena ese eso esta estaba
+ estan este esto estos final forma fuera gracias gran habia hace hacer hacia hasta hay hola hombre incluso intenso
+ juego jugadores lado larga largo lleva luego lugar manana mano manos mas master mejor menos mensaje mientras
+ mira mirada mismo momento momentos motivo mucho mujer mundo nada nadie noche nosotros nota notas nuestro nuevo
+ off ojos otra otro para parece parecia parte partida pasado paso pensar pero poco podia porque primer primera
+ primeras primero primeros pronto propio puede puerta pues quien quiero quizas realmente resto rostro saber
+ segunda segundo seria siempre siguiente sin sobre solo tambien tampoco tanto tarde tener tenia tercer tercera
+ tiempo tiene tipo tirada tiradas toda todo todos topic tras turno ultima ultimo una unica unos usted vale vamos
+ varios ver verdad vista vosotros voz vuestro ya
+`.trim().split(/\s+/))
 const category: Partial<Record<string, WikiKind>> = {}
 for (const [kind, words] of [
-  ['lugar', 'ciudad bosque castillo puente palacio torre puerto plaza mercado posada taberna monte valle montaña rio lago reino calle cueva camino templo catedral ruinas isla villa pueblo mina fortaleza aldea cripta santuario bahia mazmorra distrito ciudadela'],
-  ['grupo', 'orden gremio clan cofradia ejercito hermandad guardia consejo compania alianza sociedad culto banda casa familia'],
+  ['lugar', 'ciudad bosque castillo puente palacio torre puerto plaza mercado posada taberna monte valle montana rio lago reino calle cueva camino templo catedral ruinas isla villa pueblo mina fortaleza aldea cripta santuario bahia mazmorra distrito ciudadela'],
+  ['grupo', 'orden gremio clan cofradia secta alianza organizacion legion escuadron hombres hermanas hermanos ejercito hermandad guardia consejo compania sociedad culto banda casa familia'],
   ['objeto', 'anillo espada grimorio medallon corona daga libro amuleto cristal escudo sello llave pergamino gema reliquia pocion artefacto talisman collar'],
-  ['pista', 'profecia secreto enigma acertijo misterio maldicion leyenda profecia ritual conspiracion carta mapa runa simbolo pista'],
+  ['pista', 'profecia secreto enigma acertijo misterio maldicion leyenda ritual conspiracion carta mapa runa simbolo pista'],
   ['pnj', 'capitan capitana doctor doctora duque duquesa rey reina conde condesa lord lady general maestre don dona senador senor senora profesor profesora comandante baron baronesa'],
 ] as const) for (const word of words.split(' ')) category[word] = kind
 const kindOf = (word: string) => Object.hasOwn(category, word) ? category[word] : undefined
@@ -33,6 +45,7 @@ export class WikiIndex {
       const key = fold(name), word = key.split(' ')[0]
       if (key.length < 4 || skip.has(word) || key.length > 90) return
       const kind = kindOf(word) ?? 'termino'
+      if (!named && /^(hombres|hermanas|hermanos|camino)$/.test(word)) return
       if (kind === 'pnj' && !named) return
       const t = this.terms.get(key) ?? { name, kind, count: 0, scenes: new Set<number>(), proper, named, last: -1 }
       if (proper && !t.proper) t.name = name
@@ -43,7 +56,7 @@ export class WikiIndex {
     }
     const text = row.text.replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ')
     for (const m of text.matchAll(capitals)) {
-      let name = m[0].replace(/^(?:El|La|Los|Las|Una?|Unos|Unas|En|Al|De|Desde|Con|Por|Pero|Hacia|Hasta|Para|Tras) /, '')
+      let name = m[0].replace(/^(?:(?:En|Al|De|Desde|Con|Por|Pero|Hacia|Hasta|Para|Tras) )?(?:(?:[Ee]l|[Ll]a|[Ll]os|[Ll]as|[Uu]na?|[Uu]nos|[Uu]nas) )?/, '')
       const before = text.slice(Math.max(0, m.index - 28), m.index)
       const prefix = /(\p{Ll}+)\s+(?:(?:del|de la|de los|de las|de)\s+)?$/u.exec(before)
       if (prefix && kindOf(fold(prefix[1]))) name = prefix[0][0].toUpperCase() + prefix[0].slice(1) + name
