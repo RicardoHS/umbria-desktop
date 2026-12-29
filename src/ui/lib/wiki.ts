@@ -1,5 +1,5 @@
-import { withSuggestions } from '../../core/wiki-index'
-import { attachPortraits, type Pixels } from '../../core/portraits'
+import { enrichEntries } from '../../core/wiki-index'
+import type { Pixels } from '../../core/portraits'
 import { look } from './look'
 import { thumbnails } from './portraits'
 import { debounce } from './util'
@@ -68,11 +68,7 @@ async function load(game: number) {
   const stale = () => loading.get(game) !== seq
   const publish = (pixels?: Pixels) => {
     let entries = mergeCharacters(game, own, [extra, main], compare)
-    if (data && look.scene.autoWiki) {
-      entries = withSuggestions(entries, data.terms.filter(t => t.kind === 'pnj'), dismissed)
-      if (compare) attachPortraits(entries, data.faces, pixels)
-      entries = withSuggestions(entries, data.terms.filter(t => t.kind !== 'pnj'), dismissed)
-    }
+    if (data && look.scene.autoWiki) entries = enrichEntries(entries, data, dismissed, compare, pixels)
     books.set(game, { entries, hidden: dismissed, match: matcher(entries.filter(e => !e.mentions || /^\p{Lu}/u.test(e.name))) })
     return entries
   }

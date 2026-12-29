@@ -1,4 +1,4 @@
-import { portraitKey, type Portrait } from './portraits'
+import { attachPortraits, portraitKey, type Pixels, type Portrait } from './portraits'
 import { fold } from './search'
 import type { Entry, WikiKind } from './wiki'
 
@@ -97,4 +97,14 @@ export function withSuggestions(entries: Entry[], suggestions: Entry[], hidden: 
   const dismissed = new Set(hidden)
   return entries.concat(suggestions.filter(e =>
     !dismissed.has(e.id) && (e.char ? !chars.has(e.char) : !names.has(fold(e.name)))))
+}
+
+/** Un PNJ sin identificador puede ser un alias. Si se añadiera antes de comparar,
+ * su propia miniatura volvería ambigua hasta una coincidencia única con el reparto. */
+export function enrichEntries(entries: Entry[], data: { terms: Entry[]; faces: Portrait[] },
+  hidden: string[], compare: boolean, pixels?: Pixels) {
+  const identified = data.terms.filter(t => t.char).map(t => ({ ...t }))
+  const people = withSuggestions(entries, identified, hidden)
+  if (compare) attachPortraits(people, data.faces, pixels)
+  return withSuggestions(people, data.terms.filter(t => !t.char), hidden)
 }

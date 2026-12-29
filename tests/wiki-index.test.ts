@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Backend } from '../src/core/backend'
 import { attachPortraits, portraitKey, similar } from '../src/core/portraits'
 import { characterEntries, cleanEntry, matcher, mergeCharacters } from '../src/core/wiki'
-import { withSuggestions, WikiIndex } from '../src/core/wiki-index'
+import { enrichEntries, withSuggestions, WikiIndex } from '../src/core/wiki-index'
 import { FakeUmbria, memorySql } from './helpers'
 
 describe('enciclopedia automática', () => {
@@ -59,6 +59,20 @@ describe('enciclopedia automática', () => {
     attachPortraits(cast, [{ author: 'Desconocida', image: '/a.png' }])
     expect(cast.flatMap(e => e.aliases)).toEqual(['Lince'])
     expect(portraitKey('/static/img/sin_imagen.png')).toBe('')
+  })
+  it('comprueba el retrato antes de crear otro PNJ si el mensaje lleva un alias sin ID', () => {
+    const index = new WikiIndex()
+    index.add({ id: 1, scene: 1, text: '', role: 'PNJ', author: 'Lince', image: '/d.png?w=64' })
+    const data = { terms: index.entries(1), faces: [...index.faces.values()] }
+    const dora = { id: 7, nombre: 'Dora', imagen: '/d.png' }
+    const cast = characterEntries(1, [], [dora])
+    const entries = enrichEntries(cast, data, [], true)
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ name: 'Dora', aliases: ['Lince'] })
+    expect(enrichEntries(characterEntries(1, [], [dora]), data, [], false)).toHaveLength(2)
+    const shared = characterEntries(1, [], [dora, { ...dora, id: 8, nombre: 'Juan' }])
+    expect(enrichEntries(shared, data, [], true)).toHaveLength(3)
+    expect(shared.flatMap(c => c.aliases)).toEqual([])
   })
   it('acepta la misma ilustración recomprimida, jamás un retrato plano', () => {
     const pixels = Uint8ClampedArray.from([12, 22, 32, 255, 202, 240, 212, 255])

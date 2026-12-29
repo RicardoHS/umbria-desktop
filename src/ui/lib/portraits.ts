@@ -18,7 +18,8 @@ async function sample(url: string) {
 
 /** Solo se comparan ilustraciones del sitio cuando faltan tanto el ID como una URL conocida. */
 export async function thumbnails(entries: Entry[], faces: Portrait[], stale: () => boolean) {
-  const people = entries.filter(e => (e.kind === 'pj' || e.kind === 'pnj') && portraitKey(e.image))
+  const people = entries.filter(e => (e.kind === 'pj' || e.kind === 'pnj') &&
+    (e.char || !e.id.startsWith('auto-')) && portraitKey(e.image))
   const known = new Set(people.map(e => portraitKey(e.image)))
   const uncertain = faces.filter(f => !f.char && !known.has(portraitKey(f.image)))
   const result: Pixels = new Map()
