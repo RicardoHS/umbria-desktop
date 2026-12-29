@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { hint, look } from '../lib/look'
 import { locate, sceneMap, type Position } from '../lib/scene-map'
 import { place, record } from '../lib/reading'
+import { byApp } from '../lib/scene-anchor'
 import { attempt, beforeRefresh, state, toast } from '../lib/store'
 import { action } from '../../core/shortcuts'
 import Icon from './Icon.vue'
@@ -104,7 +105,7 @@ function follow() {
   const still = height === lastHeight
   lastTop = top; lastHeight = height; gutter.value = b.offsetWidth - b.clientWidth
   if (height - top - b.clientHeight < 60 || p.busy) { shown.value = true; turn = 0 }
-  else if (still && moved) steer(moved)
+  else if (still && moved && !byApp(b)) steer(moved)
 }
 function steer(d: number) {
   turn = Math.sign(d) === Math.sign(turn) ? turn + d : d

@@ -9,6 +9,7 @@ import Outbox from '../components/Outbox.vue'
 import Prose from '../components/Prose.vue'
 import SceneReader from '../components/SceneReader.vue'
 import { hint, look } from '../lib/look'
+import { useSceneAnchor } from '../lib/scene-anchor'
 import { useSceneJumps } from '../lib/scene-jumps'
 import WidthGrip from '../components/WidthGrip.vue'
 import { api, on } from '../lib/api'
@@ -66,15 +67,16 @@ const at = (id: number) => box.value?.querySelector<HTMLElement>(`#m${id}`)
 async function show(id: number, flash = false, fraction = 0) {
   await nextTick()
   if (fraction) return visit({ id, fraction, page: 1, index: 0 })
-  at(id)?.scrollIntoView({ block: 'start' })
-  // content-visibility estima alturas: se corrige cuando el navegador ya ha medido.
-  requestAnimationFrame(() => at(id)?.scrollIntoView({ block: 'start' }))
+  const e = at(id)
+  if (e) anchor.pin(e)
   if (flash) { hit.value = id; setTimeout(() => { hit.value = 0 }, 2300) }
 }
-const bottom = async () => { await nextTick(); const b = box.value; if (b) { b.scrollTop = b.scrollHeight; requestAnimationFrame(() => { b.scrollTop = b.scrollHeight }) } }
+const bottom = async () => { await nextTick(); anchor.end() }
 
 const reading = () => p.active && document.visibilityState === 'visible' && document.hasFocus()
 const { jumping, visit } = useSceneJumps(p.tab.scene!, pages, box, loading, reading, hit)
+const anchor = useSceneAnchor(box, () => jumping.value)
+watch(jumping, (v) => { if (!v) anchor.record() }, { flush: 'sync' })
 const pending = computed(() => state.games.flatMap((g) => g.news).find((n) => n.id === p.tab.scene)?.cantidad ?? 0)
 const day = new Intl.DateTimeFormat('es', { dateStyle: 'long' })
 const dates = computed(() => {
@@ -121,17 +123,13 @@ async function more(d: -1 | 1) {
   const n = edge.page + d
   if (n < 1 || n > last.value!.pages) return
   loading.value = true
-  const b = box.value!, before = b.scrollHeight - b.scrollTop
-  const keep = async (x: PageData | null) => { put(x); if (d < 0) { await nextTick(); b.scrollTop = b.scrollHeight - before } }
   try {
     const local = await api.cachedPage(p.tab.scene!, n)
     if (!reading()) return
-    if (local) await keep(local)
+    if (local) put(local)
     const settled = local && n < local.pages && Date.now() - local.ts < 86_400_000 && local.messages.every((m) => m.leido)
     if (!settled && reading()) {
-      const result = await api.openPage(p.tab.scene!, n)
-      if (local) put(result)
-      else await keep(result)
+      put(await api.openPage(p.tab.scene!, n))
     }
     fill()
   } catch (e: any) { toast(e.message, true) }
