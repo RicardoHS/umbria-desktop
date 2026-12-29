@@ -49,6 +49,19 @@ export const plain = (v: unknown) => String(v ?? '').replace(/<[^>]*>/g, ' ').re
 export const showValue = (c: any, v: unknown) => (c?.tipo === 'B' ? (isYes(v) ? 'Sí' : 'No') : plain(v))
 export const isEmpty = (c: any, v: unknown) => (c.tipo === 'B' ? !isYes(v) : !plain(v) && !/<(img|iframe|hr)/i.test(String(v ?? '')))
 /** «1d20+10[]» lleva corchetes para etiquetas; vacíos no dicen nada. */
+/** La web coloca los campos en filas de 12 columnas. En un panel estrecho se reparten de nuevo, sin romper las filas que ya caben. Con `fill`, las que se quedan cortas ocupan todo el ancho. */
+export function narrowSpans(fields: any[], fill = false): number[] {
+  const out: number[] = []
+  let row: number[] = [], sum = 0
+  const flush = () => { out.push(...row.map((n) => (row.length <= 3 ? (fill && sum < 12 ? 12 / row.length : n) : row.length === 4 ? 6 : 4))); row = []; sum = 0 }
+  for (const c of fields) {
+    const n = Math.min(12, Math.max(1, Number(c.columnas) || 6))
+    if (sum + n > 12) flush()
+    row.push(n); sum += n
+  }
+  flush()
+  return out
+}
 export const formulaOf = (t: unknown) => String(t ?? '').replace(/\[\]/g, '').trim()
 export const isNumber = (c: any) => ['N', 'F', 'I', 'X', 'P'].includes(c.tipo)
 /** Máximo de un campo dentro de un objeto de una lista: puede depender de otro campo del mismo objeto. */
