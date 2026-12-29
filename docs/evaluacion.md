@@ -82,6 +82,7 @@ En la 0.2.3 en desarrollo, pulsa **Ctrl+F** (⌘F en Mac) para buscar en la esce
 
 - **Intro** o **↓** avanza al siguiente mensaje que contiene el texto. **Mayús+Intro** o **↑** retrocede. **Esc** cierra el buscador.
 - Para cambiar el atajo, ve a **Ajustes → Aspecto y navegación → Atajos → Buscar en la escena abierta**. Si ya habías asignado Ctrl+F a otra acción, se conserva tu elección.
+- Mientras se cargan imágenes o mensajes anteriores, la escena mantiene en su sitio el párrafo que estás leyendo. Si estás al final de la escena, mantiene a la vista el último mensaje.
 - La barra de escritura y navegación flota sobre la escena. Se aparta al subir para leer mensajes anteriores y reaparece al bajar, al llegar al final o al saltar a otro mensaje.
 - El número junto al mensaje indica su posición en la escena. Pasa el puntero por ese número para consultar la posición en la partida. Si aparece **≥**, quedan mensajes por descargar y la cifra es el mínimo conocido. Puedes configurar ambos números en **Ajustes → Aspecto y navegación → Mensajes**.
 
@@ -97,12 +98,14 @@ Para consultar los datos de juego, abre la ficha del personaje y pulsa **Ver la 
 
 ### Asociar entradas
 
-Haz clic derecho en un mensaje y elige **Apuntar en la enciclopedia**. En **Entrada nueva**, busca una o varias entradas en **Relacionada con** antes de guardar. Si quieres ampliar una que ya tienes, elige **Añadir a una que ya existe**. Puedes añadirle una nota y, si procede, otro nombre.
+Haz clic derecho en un mensaje y elige **Apuntar en la enciclopedia**. En **Asociar con**, busca una o varias entradas de la partida. Para cada una, elige qué tiene que ver con lo que estás apuntando.
 
-Para asociar dos entradas existentes, abre una y pulsa **Asociar** o haz clic derecho sobre ella y elige **Asociar…**. Busca la otra entrada de la misma partida y confirma la operación.
+- **Relacionada** conserva las dos entradas y permite saltar de una a otra desde **Relacionado con**. La **×** quita el enlace en ambos sentidos y conserva ambas entradas.
+- **Sinónimo** guarda el nombre como alias de la entrada elegida y reúne allí las notas y los enlaces a mensajes, sin repetir mensajes. Solo puedes elegir un destino para el sinónimo. Si solo quieres añadir una nota o enlazar el mensaje original, deja **Nombre** en blanco.
 
-- **Es lo mismo que…** reúne dos nombres en la entrada que elijas como destino. Si abres «El Vigía» y eliges «Mauro», la entrada se llamará «Mauro» y «El Vigía» quedará como alias. Se combinan las notas y los enlaces a mensajes, sin repetir mensajes. Los personajes del reparto pueden recibir alias. Para añadirles uno, empieza desde la entrada del alias. Si la unión supera los límites de almacenamiento, la aplicación avisa y conserva ambas entradas por separado.
-- **Está relacionado con…** mantiene las dos entradas. Por ejemplo, puedes pasar de «Mauro» a «Faro» y volver desde **Relacionado con**. Pulsa la **×** en cualquiera de las dos para quitar el enlace en ambos sentidos. Las dos entradas se conservan.
+Por ejemplo, si descubres que «El Vigía» es Mauro y que trabaja en el Faro, escribe «El Vigía» en **Nombre**. Marca **Sinónimo** junto a «Mauro» y **Relacionada** junto a «Faro». Al pulsar **Guardar en «Mauro»**, su entrada tendrá el nuevo alias y un enlace al Faro.
+
+Para asociar entradas existentes, pulsa **Asociar** dentro de una entrada o haz clic derecho sobre ella y elige **Asociar…**. Las opciones son **Es un sinónimo de…** y **Está relacionada con…**. Los personajes del reparto pueden recibir alias. Para añadirles uno, empieza desde la entrada del alias. Si la unión supera los límites de almacenamiento, la aplicación avisa y conserva ambas entradas por separado.
 
 Los alias y las relaciones se guardan en la enciclopedia local. Si activas la [sincronización entre equipos](#entre-los-equipos-de-una-persona), viajan con las notas y las referencias a mensajes.
 

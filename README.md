@@ -23,7 +23,7 @@ Las opciones de lectura, la enciclopedia automática y los atajos se configuran 
 
 ## En desarrollo para la 0.2.3
 
-En una [escena abierta](docs/evaluacion.md#buscar-y-navegar-en-una-escena), **Ctrl+F** (⌘F en Mac) busca en los mensajes guardados. Puedes cambiarlo en **Atajos**. La barra flotante de escritura se aparta al subir y vuelve al bajar. Pasa el puntero por el número de un mensaje en la escena para ver su posición en la partida.
+En una [escena abierta](docs/evaluacion.md#buscar-y-navegar-en-una-escena), **Ctrl+F** (⌘F en Mac) busca en los mensajes guardados. Puedes cambiarlo en **Atajos**. El mensaje que lees mantiene su posición mientras cargan imágenes y mensajes anteriores. La barra flotante de escritura se aparta al subir y vuelve al bajar. Pasa el puntero por el número de un mensaje en la escena para ver su posición en la partida.
 
 En el [editor de mensajes](docs/evaluacion.md#editor-de-mensajes), tienes el formato sobre el texto y las herramientas de partida debajo. **Las notas se envían con el mensaje aunque cierres su panel.** El punto junto a **Notas** indica que hay contenido. Para apuntes personales, usa las notas privadas del panel derecho.
 
@@ -31,7 +31,7 @@ En **Dados** del editor o en **Tiradas** del tablero, pulsa [**Guardar tirada**]
 
 Abre la [enciclopedia](docs/evaluacion.md#consultar-la-enciclopedia) junto a la escena o en una pestaña. Cada personaje tiene listas separadas de lo que ha escrito y de los mensajes donde lo mencionan. Puedes filtrarlas y marcar mensajes con una estrella. Para ampliar la ficha de personaje, pulsa **Ver la ficha en grande**.
 
-Al apuntar algo en la enciclopedia, puedes [relacionarlo con otras entradas](docs/evaluacion.md#asociar-entradas). La **×** quita el enlace en ambos sentidos. Si ya tienes dos entradas para el mismo personaje, pulsa **Asociar** para reunir sus nombres, notas y mensajes enlazados. Las asociaciones se guardan en el equipo y se sincronizan si tienes activada esa opción.
+Al apuntar algo en la enciclopedia, elige cómo [asociarlo con otras entradas](docs/evaluacion.md#asociar-entradas). **Relacionada** crea un enlace en ambos sentidos. **Sinónimo** reúne los nombres, las notas y los mensajes enlazados en la entrada que elijas. Las asociaciones se guardan en el equipo y se sincronizan si tienes activada esa opción.
 
 ## Descargar
 
