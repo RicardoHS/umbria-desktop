@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{ n: string }>()
-/*! Los iconos del editor son de Lucide (https://lucide.dev), licencia ISC. Copyright (c) Lucide Icons and Contributors.
+/*! Iconos del editor de Lucide (https://lucide.dev/license), incluidos los derivados de Feather (MIT).
+ * Avisos completos en public/licenses/lucide.txt. ISC, Copyright (c) 2026 Lucide Icons and Contributors.
  * Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted,
  * provided that the above copyright notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS"
  * AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE. */

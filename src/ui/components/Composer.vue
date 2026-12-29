@@ -24,9 +24,10 @@ let dirty = false
 /** Herramientas del mensaje: de una en una, para que el texto no pierda su sitio. */
 type Tool = 'dice' | 'notes' | 'music' | 'poll' | 'history' | 'later'
 const TOOLS: { k: Tool; t: string; i: string }[] = [{ k: 'dice', t: 'Dados', i: 'dice' }, { k: 'notes', t: 'Notas', i: 'note' }, { k: 'music', t: 'Música', i: 'music' }, { k: 'poll', t: 'Encuesta', i: 'poll' }, { k: 'history', t: 'Historial', i: 'history' }]
-const HEAD: Partial<Record<Tool, [string, string, string]>> = { dice: ['dice', 'Tirar dados', 'Tirar guarda el mensaje en la web.'], notes: ['note', 'Notas', 'Van aparte, fuera del relato.'], music: ['music', 'Insertar música', ''], history: ['history', 'Versiones del borrador', 'Elige una para recuperarla.'], later: ['timer', 'Enviar más tarde', ''] }
+const HEAD: Partial<Record<Tool, [string, string, string]>> = { dice: ['dice', 'Tirar dados', 'Tirar guarda el mensaje en la web.'], notes: ['note', 'Notas', 'Se envían con el mensaje aunque cierres el panel.'], music: ['music', 'Insertar música', ''], history: ['history', 'Versiones del borrador', 'Elige una para recuperarla.'], later: ['timer', 'Enviar más tarde', ''] }
 const tool = ref<Tool | ''>(''), head = computed(() => tool.value && HEAD[tool.value]), poll = ref<any>(), edNotes = ref<any>()
-const count = (k: Tool) => k === 'dice' ? rolls.value.length : k === 'poll' ? polls.value.filter((x) => !x.deleted).length : k === 'notes' ? Number(!!text(notes.value)) : 0
+const hasNotes = computed(() => !!text(notes.value) || /<(img|iframe|hr|table)\b/i.test(notes.value))
+const count = (k: Tool) => k === 'dice' ? rolls.value.length : k === 'poll' ? polls.value.filter((x) => !x.deleted).length : k === 'notes' ? Number(hasNotes.value) : 0
 async function use(k: Tool) {
   if (k === 'poll') { tool.value = ''; return poll.value?.add() }
   tool.value = tool.value === k ? '' : k
@@ -39,7 +40,7 @@ const words = computed(() => text(html.value).split(' ').filter(Boolean).length)
 async function init() {
   const draft = await api.draft(key)
   if (draft) { ({ html: html.value, notes: notes.value } = draft.data); from.value = draft.data.from ?? 0; to.value = draft.data.to ?? []; serverId.value = draft.data.serverId || p.msg; rolls.value = draft.data.rolls ?? []; polls.value = draft.data.polls ?? []; saved.value = draft.updated }
-  if (text(notes.value)) tool.value = 'notes'
+  if (hasNotes.value) tool.value = 'notes'
   ready.value = true
   try {
     const i = await api.composeInfo(p.scene, serverId.value || undefined)
@@ -49,7 +50,7 @@ async function init() {
     if (!draft) {
       from.value = cur?.id ?? 0
       to.value = i.destinatarios.filter((d: any) => d.selected).map((d: any) => d.personaje.id)
-      if (p.msg) { html.value = i.mensaje?.texto ?? ''; notes.value = i.mensaje?.notas ?? ''; if (text(notes.value)) tool.value = 'notes' }
+      if (p.msg) { html.value = i.mensaje?.texto ?? ''; notes.value = i.mensaje?.notas ?? ''; if (hasNotes.value) tool.value = 'notes' }
     } else {
       if (!i.emisores.some((e: any) => e.id === from.value)) from.value = cur?.id ?? 0
       // Alguien cambió el mensaje en el servidor mientras había un borrador.
@@ -64,7 +65,7 @@ async function persist() {
   save.cancel()
   if (!dirty || !ready.value) return
   dirty = false
-  if (!text(html.value) && !text(notes.value) && !html.value.includes('<img') && !rolls.value.length && !polls.value.length && serverId.value === p.msg) { if (!p.msg) await api.dropDraft(key); saved.value = 0; return }
+  if (!text(html.value) && !hasNotes.value && !html.value.includes('<img') && !rolls.value.length && !polls.value.length && serverId.value === p.msg) { if (!p.msg) await api.dropDraft(key); saved.value = 0; return }
   try { saved.value = await api.putDraft({ key, game: p.game, scene: p.scene, msg: p.msg, title: p.title, data: { html: html.value, notes: notes.value, from: from.value, to: to.value, base, serverId: serverId.value, rolls: rolls.value, polls: polls.value } }) } catch (e: any) { dirty = true; error.value = `No se ha podido guardar el borrador: ${e.message}` }
 }
 const save = debounce(persist, 400)
@@ -164,7 +165,7 @@ defineExpose({ insert, prepare })
       <div v-for="(r, i) in rolls" :key="i" class="roll tone-dice added"><Icon n="dice" /><b>{{ r.total }}</b><span class="grow">{{ r.text }}</span><span v-for="(d, j) in r.dados" :key="j" class="d">{{ d.resultado }}</span></div>
       <PollForm v-if="info" ref="poll" v-model="polls" />
       <div class="kit" role="group" aria-label="Añadir al mensaje">
-        <button v-for="x in TOOLS" :key="x.k" type="button" class="kt" :class="[`tone-${x.k}`, { on: tool === x.k }]" :title="x.t" :aria-label="x.t" :aria-expanded="x.k === 'poll' ? undefined : tool === x.k" :disabled="x.k === 'poll' && !info" @click="use(x.k)"><Icon :n="x.i" /><span>{{ x.t }}</span><em v-if="count(x.k)">{{ x.k === 'notes' ? '•' : count(x.k) }}</em></button>
+        <button v-for="x in TOOLS" :key="x.k" type="button" class="kt" :class="[`tone-${x.k}`, { on: tool === x.k }]" :title="x.k === 'notes' && hasNotes ? 'Notas · Se enviarán con el mensaje' : x.t" :aria-label="x.t" :aria-expanded="x.k === 'poll' ? undefined : tool === x.k" :disabled="x.k === 'poll' && !info" @click="use(x.k)"><Icon :n="x.i" /><span>{{ x.t }}</span><em v-if="count(x.k)">{{ x.k === 'notes' ? '•' : count(x.k) }}</em></button>
       </div>
       <section v-if="head" class="panel" :class="`tone-${tool}`" :aria-label="head[1]">
         <header><Icon :n="head[0]" /><strong>{{ head[1] }}</strong><span class="grow cut soft">{{ head[2] }}</span><button type="button" class="ico" title="Cerrar" :aria-label="`Cerrar ${head[1].toLowerCase()}`" @click="tool = ''"><Icon n="x" /></button></header>

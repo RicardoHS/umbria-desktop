@@ -48,6 +48,14 @@ En las partidas consultadas, el listado de dirección indicaba que todas las esc
 
 Cuando un jugador puede ver el tablero pero el combate no le devuelve el turno, la aplicación usa el último turno que indica el tablero para cargar la niebla, los dibujos y las cartas.
 
+## Editor de mensajes
+
+En la 0.2.3 en desarrollo, la barra superior reúne los formatos de texto. Debajo del mensaje están **Dados**, **Notas**, **Música**, **Encuesta** e **Historial**. El botón junto a **Enviar** permite programar el envío.
+
+**Las notas del mensaje se envían a sus destinatarios aunque cierres el panel o cambies de herramienta.** Aparecen en un bloque aparte, fuera del relato. Un punto junto a **Notas** indica que hay contenido. Para quitarlo, vuelve a abrir el panel y borra su contenido antes de enviar o programar el mensaje. Para apuntes personales, usa las notas privadas de la partida en el panel derecho.
+
+Los iconos nuevos del editor proceden de [Lucide](https://lucide.dev/license) (ISC). Algunos derivan de Feather (MIT). El componente de iconos identifica su procedencia y la compilación incluye los [avisos de licencia completos](../src/ui/public/licenses/lucide.txt).
+
 ## Lectura y enciclopedia
 
 - En **Ajustes → Aspecto y navegación** se configuran el historial, los marcadores, las escenas favoritas y fijadas, el progreso de descarga, las búsquedas guardadas, la enciclopedia y los atajos. Las preferencias de aspecto pertenecen al equipo. Los datos personales de lectura se guardan por cuenta.

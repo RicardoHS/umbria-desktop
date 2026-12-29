@@ -21,7 +21,11 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 
 Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
 
-**En desarrollo para la 0.2.3.** En la enciclopedia, pulsa **Asociar** dentro de una entrada o haz clic derecho sobre ella. Puedes reunir dos nombres en una sola entrada con sus notas y mensajes enlazados, o [relacionar dos entradas](docs/evaluacion.md#asociar-entradas) y saltar de una a otra. La **×** quita el enlace en ambos sentidos. Las asociaciones se guardan en el equipo y se sincronizan si tienes activada esa opción.
+## En desarrollo para la 0.2.3
+
+En el [editor de mensajes](docs/evaluacion.md#editor-de-mensajes), tienes el formato sobre el texto y las herramientas de partida debajo. **Las notas se envían con el mensaje aunque cierres su panel.** El punto junto a **Notas** indica que hay contenido. Para apuntes personales, usa las notas privadas del panel derecho.
+
+En la enciclopedia, pulsa **Asociar** dentro de una entrada o haz clic derecho sobre ella. Puedes reunir dos nombres en una sola entrada con sus notas y mensajes enlazados, o [relacionar dos entradas](docs/evaluacion.md#asociar-entradas) y saltar de una a otra. La **×** quita el enlace en ambos sentidos. Las asociaciones se guardan en el equipo y se sincronizan si tienes activada esa opción.
 
 ## Descargar
 
@@ -47,6 +51,8 @@ Windows y macOS avisan al abrirla por primera vez, porque no va firmada con un c
 El flujo de GitHub Actions genera instaladores para Windows, Linux y macOS Intel y Apple Silicon. La firma de Apple y la instalación automática en Mac dependen de la configuración de la compilación. [Cómo publicar una versión](docs/evaluacion.md#actualizaciones).
 
 ## Más
+
+Los nuevos iconos del editor son de [Lucide](https://lucide.dev/license) (ISC). Los derivados de Feather se distribuyen bajo la licencia MIT. La aplicación incluye [ambos avisos](src/ui/public/licenses/lucide.txt).
 
 - [Cómo está hecho](docs/evaluacion.md)
 - [Qué se ha probado y qué queda pendiente](docs/evaluacion.md#pruebas-de-la-022)
