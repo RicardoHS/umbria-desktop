@@ -23,11 +23,15 @@ Las opciones de lectura, la enciclopedia automática y los atajos se configuran 
 
 ## En desarrollo para la 0.2.3
 
+En una [escena abierta](docs/evaluacion.md#buscar-y-navegar-en-una-escena), **Ctrl+F** (⌘F en Mac) busca en los mensajes guardados. Puedes cambiarlo en **Atajos**. La barra flotante de escritura se aparta al subir y vuelve al bajar. Pasa el puntero por el número de un mensaje en la escena para ver su posición en la partida.
+
 En el [editor de mensajes](docs/evaluacion.md#editor-de-mensajes), tienes el formato sobre el texto y las herramientas de partida debajo. **Las notas se envían con el mensaje aunque cierres su panel.** El punto junto a **Notas** indica que hay contenido. Para apuntes personales, usa las notas privadas del panel derecho.
 
 En **Dados** del editor o en **Tiradas** del tablero, pulsa [**Guardar tirada**](docs/evaluacion.md#tiradas-guardadas) para ponerle nombre y usarla en una partida o en todas. **Pulsa el nombre para prepararla o el icono del dado para tirar al instante.** Desde **···** puedes cambiarle el nombre o borrarla. Las tiradas guardadas se quedan en este equipo y no se sincronizan. Las ocultas aparecen desactivadas en los tableros.
 
-En la enciclopedia, pulsa **Asociar** dentro de una entrada o haz clic derecho sobre ella. Puedes reunir dos nombres en una sola entrada con sus notas y mensajes enlazados, o [relacionar dos entradas](docs/evaluacion.md#asociar-entradas) y saltar de una a otra. La **×** quita el enlace en ambos sentidos. Las asociaciones se guardan en el equipo y se sincronizan si tienes activada esa opción.
+Abre la [enciclopedia](docs/evaluacion.md#consultar-la-enciclopedia) junto a la escena o en una pestaña. Cada personaje tiene listas separadas de lo que ha escrito y de los mensajes donde lo mencionan. Puedes filtrarlas y marcar mensajes con una estrella. Para ampliar la ficha de personaje, pulsa **Ver la ficha en grande**.
+
+Al apuntar algo en la enciclopedia, puedes [relacionarlo con otras entradas](docs/evaluacion.md#asociar-entradas). La **×** quita el enlace en ambos sentidos. Si ya tienes dos entradas para el mismo personaje, pulsa **Asociar** para reunir sus nombres, notas y mensajes enlazados. Las asociaciones se guardan en el equipo y se sincronizan si tienes activada esa opción.
 
 ## Descargar
 

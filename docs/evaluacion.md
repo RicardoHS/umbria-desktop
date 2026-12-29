@@ -76,9 +76,30 @@ Las tiradas guardadas como ocultas llevan un candado y no se pueden usar en tabl
 - La enciclopedia combina las anotaciones con el reparto visible. Analiza por lotes los mensajes ya descargados, da más peso a lo que se repite en escenas diferentes y deja abrir los mensajes de origen. Puedes ocultar y recuperar sugerencias. Al guardar o asociar una sugerencia, lo que hayas incorporado se conserva aunque deje de aparecer entre las propuestas.
 - Si se activa la comparación de retratos, se da prioridad al identificador de personaje. Para los alias sin identificador se comparan las imágenes conocidas y, en caso de duda, miniaturas de Umbría en el propio equipo. No se envían los mensajes ni los retratos a un servicio de análisis. Las coincidencias ambiguas se mantienen separadas.
 
+### Buscar y navegar en una escena
+
+En la 0.2.3 en desarrollo, pulsa **Ctrl+F** (⌘F en Mac) para buscar en la escena abierta. La búsqueda incluye los mensajes de otras páginas guardadas en el equipo e ignora las mayúsculas y las tildes. Si faltan mensajes, el buscador indica cuántos y ofrece **Descargar la partida**.
+
+- **Intro** o **↓** avanza al siguiente mensaje que contiene el texto. **Mayús+Intro** o **↑** retrocede. **Esc** cierra el buscador.
+- Para cambiar el atajo, ve a **Ajustes → Aspecto y navegación → Atajos → Buscar en la escena abierta**. Si ya habías asignado Ctrl+F a otra acción, se conserva tu elección.
+- La barra de escritura y navegación flota sobre la escena. Se aparta al subir para leer mensajes anteriores y reaparece al bajar, al llegar al final o al saltar a otro mensaje.
+- El número junto al mensaje indica su posición en la escena. Pasa el puntero por ese número para consultar la posición en la partida. Si aparece **≥**, quedan mensajes por descargar y la cifra es el mínimo conocido. Puedes configurar ambos números en **Ajustes → Aspecto y navegación → Mensajes**.
+
+### Consultar la enciclopedia
+
+Con una escena abierta, el menú de la partida ofrece **Enciclopedia al lado** y **Enciclopedia en una pestaña**. Si estás leyendo una entrada en el panel derecho, pulsa **Abrir en una pestaña** para dedicarle más espacio.
+
+En la entrada de un personaje, **Mensajes de…** reúne sus intervenciones y **Dónde aparece** muestra los mensajes de otros que mencionan su nombre o sus alias. Cada lista consulta los mensajes guardados en el equipo. Puedes plegarla, buscar texto, elegir una escena y ordenar por fecha. En **Dónde aparece** también puedes filtrar por autor.
+
+Pulsa un resultado para ir al mensaje en su escena. La estrella de cada resultado pone o quita un marcador personal. La estrella de la cabecera filtra la lista para mostrar solo los marcados. Si faltan las estrellas, activa **Marcadores personales** en **Ajustes → Aspecto y navegación → Partida**.
+
+Para consultar los datos de juego, abre la ficha del personaje y pulsa **Ver la ficha en grande** en la barra superior. Si tiene varias páginas, puedes cambiar de una a otra desde la propia ficha.
+
 ### Asociar entradas
 
-En la versión 0.2.3 en desarrollo, abre una entrada y pulsa **Asociar** o haz clic derecho sobre ella y elige **Asociar…**. Busca la otra entrada de la misma partida y confirma la operación.
+Haz clic derecho en un mensaje y elige **Apuntar en la enciclopedia**. En **Entrada nueva**, busca una o varias entradas en **Relacionada con** antes de guardar. Si quieres ampliar una que ya tienes, elige **Añadir a una que ya existe**. Puedes añadirle una nota y, si procede, otro nombre.
+
+Para asociar dos entradas existentes, abre una y pulsa **Asociar** o haz clic derecho sobre ella y elige **Asociar…**. Busca la otra entrada de la misma partida y confirma la operación.
 
 - **Es lo mismo que…** reúne dos nombres en la entrada que elijas como destino. Si abres «El Vigía» y eliges «Mauro», la entrada se llamará «Mauro» y «El Vigía» quedará como alias. Se combinan las notas y los enlaces a mensajes, sin repetir mensajes. Los personajes del reparto pueden recibir alias. Para añadirles uno, empieza desde la entrada del alias. Si la unión supera los límites de almacenamiento, la aplicación avisa y conserva ambas entradas por separado.
 - **Está relacionado con…** mantiene las dos entradas. Por ejemplo, puedes pasar de «Mauro» a «Faro» y volver desde **Relacionado con**. Pulsa la **×** en cualquiera de las dos para quitar el enlace en ambos sentidos. Las dos entradas se conservan.
