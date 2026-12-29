@@ -55,7 +55,7 @@ export async function associate(how: 'same' | 'related', from: Entry, to: Entry)
   return owner === x ? id : x.id
 }
 /** Suma a una entrada lo que se acaba de apuntar, y su nombre como otro nombre. */
-export async function addTo(to: Entry, extra: Entry) { return put(merged(await stored(to), { ...extra, char: undefined, image: undefined })) }
+export async function addTo(to: Entry, extra: Entry) { return put(merged(await stored(to), extra)) }
 
 /** Secciones plegadas de la ficha de una entrada. */
 export const folds = reactive({ by: false, about: false })

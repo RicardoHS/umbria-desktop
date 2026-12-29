@@ -41,7 +41,7 @@ function edit(e: Entry) {
       at.value = saved.id
       if (suggested(e) && saved.name !== e.name) attempt(hideSuggestions(game.value, e.id))
     },
-  } : { game: game.value, id: e.id }
+  } : { game: game.value, id: e.id, onSaved: saved => { at.value = saved.id } }
 }
 async function drop(e: Entry) { if (sure.value !== e.id) { sure.value = e.id; return } await attempt(api.dropEntry(e.id)); at.value = ''; toast('Entrada borrada.') }
 const goto = (r: { scene: number; msg: number }, bg = false) => open({ kind: 'scene', scene: r.scene, game: game.value, title: 'Escena', message: r.msg }, bg)
