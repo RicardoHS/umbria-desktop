@@ -25,6 +25,8 @@ Las opciones de lectura, la enciclopedia automática y los atajos se configuran 
 
 En el [editor de mensajes](docs/evaluacion.md#editor-de-mensajes), tienes el formato sobre el texto y las herramientas de partida debajo. **Las notas se envían con el mensaje aunque cierres su panel.** El punto junto a **Notas** indica que hay contenido. Para apuntes personales, usa las notas privadas del panel derecho.
 
+En **Dados** del editor o en **Tiradas** del tablero, pulsa [**Guardar tirada**](docs/evaluacion.md#tiradas-guardadas) para ponerle nombre y usarla en una partida o en todas. **Pulsa el nombre para prepararla o el icono del dado para tirar al instante.** Desde **···** puedes cambiarle el nombre o borrarla. Las tiradas guardadas se quedan en este equipo y no se sincronizan. Las ocultas aparecen desactivadas en los tableros.
+
 En la enciclopedia, pulsa **Asociar** dentro de una entrada o haz clic derecho sobre ella. Puedes reunir dos nombres en una sola entrada con sus notas y mensajes enlazados, o [relacionar dos entradas](docs/evaluacion.md#asociar-entradas) y saltar de una a otra. La **×** quita el enlace en ambos sentidos. Las asociaciones se guardan en el equipo y se sincronizan si tienes activada esa opción.
 
 ## Descargar

@@ -56,6 +56,18 @@ En la 0.2.3 en desarrollo, la barra superior reúne los formatos de texto. Debaj
 
 Los iconos nuevos del editor proceden de [Lucide](https://lucide.dev/license) (ISC). Algunos derivan de Feather (MIT). El componente de iconos identifica su procedencia y la compilación incluye los [avisos de licencia completos](../src/ui/public/licenses/lucide.txt).
 
+## Tiradas guardadas
+
+En la 0.2.3 en desarrollo puedes guardar una fórmula con su motivo y reutilizarla sin volver a escribirla.
+
+1. Abre **Dados** en el editor de mensajes o **Tiradas** en el tablero. Prepara la fórmula, por ejemplo `1d20+5`.
+2. Pulsa **Guardar tirada** y ponle un nombre, como «Sigilo».
+3. Marca **Solo en esta partida** para limitar dónde aparece. Déjala sin marcar para usarla en todas tus partidas. Pulsa **Guardar**. Si ya hay una tirada con ese nombre y el mismo alcance, el botón cambia a **Reemplazar**.
+
+Pulsa **el nombre** para cargar la fórmula y revisar o ajustar el motivo antes de tirar. Si dejaste el motivo vacío, se usará el nombre. Pulsa **el icono del dado** para tirar de inmediato. En **···** puedes elegir **Cambiar nombre** o **Borrar**.
+
+Las tiradas guardadas como ocultas llevan un candado y no se pueden usar en tableros. La lista se guarda en este equipo y no se sincroniza, incluso si tienes activada la sincronización entre equipos.
+
 ## Lectura y enciclopedia
 
 - En **Ajustes → Aspecto y navegación** se configuran el historial, los marcadores, las escenas favoritas y fijadas, el progreso de descarga, las búsquedas guardadas, la enciclopedia y los atajos. Las preferencias de aspecto pertenecen al equipo. Los datos personales de lectura se guardan por cuenta.
