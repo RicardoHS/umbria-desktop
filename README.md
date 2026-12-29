@@ -7,12 +7,17 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 - Inicio de partida con últimas intervenciones, estadísticas, borradores y escenas abiertas o cerradas.
 - Indexación automática al entrar y búsqueda local que admite erratas. Entre comillas se buscan frases exactas.
 - «Te toca»: qué escenas esperan tu respuesta, con recordatorio.
-- Enciclopedia con personajes y PNJ, accesible desde el panel derecho y los mensajes.
+- Enciclopedia con PJ, PNJ y sugerencias de lugares, objetos, pistas, grupos y términos de la partida. Se abre desde el panel derecho y los mensajes.
+- Historial y marcadores personales en el inicio de la partida. El menú de cada escena permite fijarla o añadirla a favoritas.
+- Filtros de búsqueda guardados y consulta opcional al servidor para buscar fuera de la copia local.
 - F5 o Ctrl+R (⌘R en Mac) para recargar. Ctrl+Mayús+T (⌘⇧T en Mac) recupera la pestaña en su posición.
 - Panel de dirección: quién lleva días sin escribir y qué tiradas parecen pendientes.
 - Envíos programados y mensajes escritos sin conexión, que salen al volver.
-- Exportar una partida a EPUB o PDF.
+- Exportación de partidas y aventuras de Autorol a EPUB o PDF.
+- Adjuntos en mensajes privados, copias de anexos y música compartida en los mensajes.
 - Notas y borradores cifrados, también entre tus equipos.
+
+Estas funciones corresponden a la rama de desarrollo. Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
 
 ## Descargar
 

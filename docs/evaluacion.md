@@ -19,20 +19,22 @@ El núcleo no sabe que está en Electron. Para llevar la aplicación a la web, l
 
 Casi todo tiene interfaz propia: escenas, mensajes con encuestas, dados y música, fichas y sus modelos, configuración de partida, participantes, combates, tableros, barajas, anexos, Autorol (jugar y editar), mensajes privados, foro, chat, artículos y reseñas, perfiles y área privada.
 
-Lo siguiente se abre en la página original, dentro de una pestaña:
+El alta y la solicitud de recuperación de contraseña empiezan en la pantalla de acceso. La contraseña nueva se elige con el enlace que llega por correo. La baja se revisa desde el área privada. El formulario de confirmación lo sirve Umbría dentro de una ventana que desaparece al cerrarla y que no se restaura con las pestañas.
 
-| Zona | Qué falta |
-|---|---|
-| Cuenta | Darse de alta, recuperar la contraseña, borrar la cuenta |
-| Partida | Buscar texto en el servidor |
-| Fichas | Fondos gráficos, pasar un personaje de un modelo a otro |
-| Anexos | Importar, exportar y enlaces públicos |
-| Tableros | Música y barajas sobre el tablero |
-| Mensajes privados | Ver adjuntos |
-| Incidencias | Unir dos incidencias (administración) |
+En la partida se pueden guardar filtros locales o pedir una búsqueda al servidor. Esa segunda búsqueda se inicia solo al pulsar el botón. La administración puede unir incidencias cuando el servidor lo permite. Los adjuntos de los privados y los libros PDF o EPUB de Autorol se descargan con la sesión de la aplicación. La importación de anexos muestra el destino antes de enviar el archivo. Los enlaces públicos se solicitan desde el menú del anexo.
+
+El editor de modelos de ficha admite fondos y la revisión de cambios antes de migrar personajes. En los tableros, las cartas se asocian a los turnos del combate. Dirección controla la música y cada persona elige si quiere escucharla. La biblioteca solo está disponible para dirección. Los jugadores pueden acceder a pistas públicas compartidas en los mensajes ya descargados.
 
 Desde cualquier pestaña, el botón de arriba a la derecha abre esa misma página en el navegador.
 Las páginas incrustadas usan la misma sesión y no tienen acceso al equipo.
+
+## Lectura y enciclopedia
+
+- En **Ajustes → Aspecto y navegación** se configuran el historial, los marcadores, las escenas favoritas y fijadas, el progreso de descarga, las búsquedas guardadas, la enciclopedia y los atajos. Las preferencias de aspecto pertenecen al equipo. Los datos personales de lectura se guardan por cuenta.
+- **Continuar** abre la última posición registrada en esa partida. El historial conserva una posición por escena, hasta 200 escenas. Los marcadores personales de la estrella son independientes de la marca de no leído en Umbría.
+- El HTML de las escenas no siempre indica el cierre. Dirección dispone de un listado adicional con el indicador de finalización. También se usa el estado que acompaña a los mensajes. Si falta, se mantiene el último estado explícito o se muestra **Sin confirmar**. Los permisos para escribir y el cierre se tratan por separado.
+- La enciclopedia combina las anotaciones con el reparto visible. Analiza por lotes los mensajes ya descargados, da más peso a lo que se repite en escenas diferentes y deja abrir los mensajes de origen. Se puede ocultar y recuperar una sugerencia. Solo se convierte en una anotación al guardarla.
+- Si se activa la comparación de retratos, se da prioridad al identificador de personaje. Para los alias sin identificador se comparan las imágenes conocidas y, en caso de duda, miniaturas de Umbría en el propio equipo. No se envían los mensajes ni los retratos a un servicio de análisis. Las coincidencias ambiguas se mantienen separadas.
 
 ## Caché y carga sobre el servidor
 
@@ -47,7 +49,7 @@ Además:
 
 - Se pinta desde SQLite y después se comprueba con el servidor. Las páginas que cambian poco no se vuelven a pedir en minutos u horas, según el tipo.
 - Con el socket abierto, los avisos llegan solos: se consulta cada 5 min, o cada 15 con la ventana detrás. Sin socket, cada 1 o 5 min.
-- Al entrar en una partida o en una de sus escenas, se indexan en segundo plano todas las escenas visibles. Se reutilizan las páginas guardadas y se completan los huecos. Después solo se vuelve a las escenas con novedades, y a las demás una vez por semana, para recoger textos corregidos o borrados. Una escena que falla no se reintenta sola hasta pasada una hora. Se puede desactivar en Ajustes → Aspecto y navegación → Interfaz.
+- Al entrar en una partida o en una de sus escenas, se indexan en segundo plano todas las escenas visibles. Se reutilizan las páginas guardadas y se completan los huecos. Las novedades se piden según llegan y cada página se vuelve a comprobar al cabo de una semana para recoger textos corregidos o borrados. **Actualizar índice** vuelve a comprobar todas las páginas, incluidas las recientes. Una escena que falla no se reintenta sola hasta pasada una hora. Se puede desactivar en Ajustes → Aspecto y navegación → Partida.
 - Las novedades fuera de esa descarga se adelantan para escenas consultadas en las dos últimas semanas. Las posiciones de partida siguen el orden de fecha e identificador entre los mensajes visibles. El símbolo ≥ indica un mínimo mientras falten páginas.
 - Ajustes enseña cuántas peticiones se han hecho en la última hora. Las imágenes y los reproductores no pasan por este control ni cuentan ahí.
 - **Leer mensajes por la API los marca como leídos.** Cuando la aplicación los descarga por su cuenta, restaura después la marca (`set-marcador`). La restauración pendiente se guarda en disco por si se cierra antes, y se anula si el usuario abre la escena mientras tanto.
