@@ -9,12 +9,14 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 - «Te toca»: qué escenas esperan tu respuesta, con recordatorio.
 - Enciclopedia con PJ, PNJ y sugerencias de lugares, objetos, pistas, grupos y términos de la partida. Se abre desde el panel derecho y los mensajes.
 - Historial y marcadores personales en el inicio de la partida. El menú de cada escena permite fijarla o añadirla a favoritas.
-- Filtros de búsqueda guardados y consulta opcional al servidor para buscar fuera de la copia local.
+- Filtros de búsqueda guardados. Al elegir una partida, puedes buscar también en la web para encontrar contenido que aún no hayas descargado.
 - F5 o Ctrl+R (⌘R en Mac) para recargar. Ctrl+Mayús+T (⌘⇧T en Mac) recupera la pestaña en su posición.
 - Panel de dirección: quién lleva días sin escribir y qué tiradas parecen pendientes.
 - Envíos programados y mensajes escritos sin conexión, que salen al volver.
 - Exportación de partidas y aventuras de Autorol a EPUB o PDF.
 - Adjuntos en mensajes privados, copias de anexos y música compartida en los mensajes.
+- Tableros con cartas por turno y música dirigida desde la partida. Cada jugador controla el volumen en su equipo.
+- Fondos de ficha y vista previa de los datos que cambiarían al pasar un personaje a una versión nueva del modelo.
 - Notas y borradores cifrados, también entre tus equipos.
 
 Estas funciones corresponden a la rama de desarrollo. Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
@@ -45,5 +47,6 @@ El flujo de GitHub Actions genera instaladores para Windows, Linux y macOS Intel
 ## Más
 
 - [Cómo está hecho](docs/evaluacion.md)
+- [Qué se ha probado y qué queda pendiente](docs/evaluacion.md#pruebas-de-la-rama-de-desarrollo)
 - [Resumen para los dueños de la web](docs/para-los-duenos.md)
 - [Llamadas de la API](docs/api-endpoints.md)

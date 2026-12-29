@@ -1,6 +1,6 @@
 # Cliente de escritorio para Comunidad Umbría: cómo está hecho
 
-Actualizado el 28/12/2026, con dos cuentas de prueba (dirección y jugador).
+Actualizado el 29/12/2026, con dos cuentas de prueba (dirección y jugador).
 Llamadas de la web: [api-endpoints.md](api-endpoints.md).
 
 ## Piezas
@@ -27,6 +27,26 @@ El editor de modelos de ficha admite fondos y la revisión de cambios antes de m
 
 Desde cualquier pestaña, el botón de arriba a la derecha abre esa misma página en el navegador.
 Las páginas incrustadas usan la misma sesión y no tienen acceso al equipo.
+
+## Pruebas de la rama de desarrollo
+
+El 29/12/2026, en Linux, la revisión `f7d1518` superó las 226 pruebas automatizadas, la comprobación de tipos y la compilación. Las comprobaciones con Umbría se hicieron durante el desarrollo con cuentas y partidas de prueba.
+
+| Función | Comprobado | Pendiente |
+|---|---|---|
+| Cartas en el tablero | En Electron, dirección colocó, movió y retiró cartas. El jugador recibió los cambios incluso sin participar en el combate. | — |
+| Música del tablero | En Electron, el jugador recibió las órdenes de reproducir, pausar y parar vídeos de YouTube. | Subir y reproducir pistas de audio con una cuenta con carné. |
+| Modelos de ficha | En Electron se probaron los fondos en los temas claro y oscuro, la duplicación del modelo y el inicio y la cancelación de una migración sin personajes. | Migrar un personaje con datos y comprobar los campos resultantes. |
+| Autorol | Se descargaron archivos PDF y EPUB de una historia de prueba y se comprobaron sus cabeceras. | Revisar el contenido y la maquetación en lectores de ambos formatos. |
+| Búsqueda en la web | Se probó la búsqueda de texto de una partida mediante la API de Umbría. | — |
+| Anexos | Se abrió el panel en Electron. Se probaron la exportación, la importación y el enlace público por API. | Completar las tres operaciones desde la interfaz. |
+| Recuperación de contraseña | Se abrió y cerró el formulario en Electron. La web aceptó la solicitud por API. | Confirmar la recepción del correo y completar el cambio de contraseña. |
+| Adjuntos en privados | Se comprobó que aparece el botón para adjuntar. | Enviar y descargar un archivo con una cuenta con carné. |
+| Unión de incidencias | Sin prueba en la web. | Probar la operación con permisos de administración. |
+
+En las partidas consultadas, el listado de dirección indicaba que todas las escenas estaban abiertas. El de jugador omitía el estado. En Electron se simuló el cierre y la reapertura con el editor abierto, además de una escena abierta de solo lectura. Queda contrastar una escena cerrada real con ambos perfiles.
+
+Cuando un jugador puede ver el tablero pero el combate no le devuelve el turno, la aplicación usa el último turno que indica el tablero para cargar la niebla, los dibujos y las cartas.
 
 ## Lectura y enciclopedia
 
