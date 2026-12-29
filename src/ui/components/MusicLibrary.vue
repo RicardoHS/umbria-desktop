@@ -124,7 +124,7 @@ let from = -1
       <template v-if="cur">
         <div v-if="gm" class="row wrap opts"><button class="btn quiet" @click="name = { id: cur.id, title: cur.titulo }"><Icon n="edit" />Nombre</button><label class="c"><input type="checkbox" :checked="cur.modo === 'secuencial'" :disabled="busy" @change="mode(cur)" />Seguir con la siguiente</label><label class="c"><input type="checkbox" :checked="cur.repetir" :disabled="busy" @change="loop(cur)" />Repetir la lista</label><span class="grow" /><PlayAsk quiet icon="trash" label="Borrar lista" ask="¿Borrar la lista y sus pistas?" yes="Borrar" :disabled="busy" @yes="killList(cur)" /></div>
         <div v-if="cur.pistas.length" class="list"><div v-for="(t, i) in (cur.pistas as any[])" :key="t.id" :class="{ now: now?.track.id === t.id }" :draggable="gm" @dragstart="from = i" @dragover.prevent @drop.prevent="from >= 0 && from !== i && shift(from, i); from = -1">
-          <button class="ico pl" :title="now?.track.id === t.id && on ? 'Pausa' : 'Reproducir'" :aria-label="`${now?.track.id === t.id && on ? 'Pausar' : 'Reproducir'} ${t.titulo}`" @click="play(cur.id, t)">{{ now?.track.id === t.id && on ? '❚❚' : '▶' }}</button>
+          <button class="ico pl" :title="now?.track.id === t.id && on ? 'Pausa' : 'Reproducir'" :aria-label="`${now?.track.id === t.id && on ? 'Pausar' : 'Reproducir'} ${t.titulo}`" @click="play(cur.id, t)"><Icon :n="now?.track.id === t.id && on ? 'pause' : 'play'" /></button>
           <span class="grow cut">{{ t.titulo }}</span><span class="soft">{{ t.tipo === 'youtube' ? 'YouTube' : clock(t.duracion_ms) }}</span>
           <button v-if="pick" class="btn" :disabled="busy" @click="insert(t)">Insertar</button>
           <template v-else-if="gm"><button class="chip" :class="{ on: t.publica }" :aria-pressed="t.publica" title="Las pistas públicas se pueden oír desde un mensaje" :disabled="busy" @click="flag(t, 'publica')">Pública</button><button class="chip" :class="{ on: t.repetir }" :aria-pressed="t.repetir" title="Vuelve a empezar al terminar" :disabled="busy" @click="flag(t, 'repetir')">En bucle</button>
@@ -145,7 +145,7 @@ let from = -1
     <div v-if="shared.length" class="list">
       <h3 class="chap">Compartidas en los mensajes</h3>
       <div v-for="track in shared" :key="track.id" class="row wrap">
-        <button class="btn quiet grow" @click="publicTrack(track.id)">{{ now?.track.id === track.id && on ? '❚❚' : '▶' }} {{ track.titulo }}</button>
+        <button class="btn quiet grow" @click="publicTrack(track.id)"><Icon :n="now?.track.id === track.id && on ? 'pause' : 'play'" />{{ track.titulo }}</button>
         <button v-if="pick" class="btn" @click="publicTrack(track.id, true)">Insertar</button>
         <button v-else class="btn" @click="open({ kind: 'scene', title: 'Escena', game, scene: track.scene, message: track.msg })">Ver mensaje</button>
       </div>
@@ -154,7 +154,7 @@ let from = -1
         <iframe v-if="yt" ref="frame" :key="now.track.id" :src="yt" title="Reproductor de YouTube" allow="autoplay; encrypted-media" sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin" @load="hello" />
         <audio v-else ref="audio" :key="`${now.track.id}${direct}`" :src="src" autoplay @loadedmetadata="audio!.volume = vol / 100; len = audio!.duration * 1000" @timeupdate="pos = audio!.currentTime * 1000" @play="on = true" @pause="on = false" @ended="ended" @error="broken" />
         <div class="grow"><strong class="cut">{{ now.track.titulo }}</strong><p v-if="fail.trim()" class="soft" role="alert">{{ fail }}</p>
-          <div class="row"><button class="ico" title="Anterior" aria-label="Pista anterior" @click="step(-1)"><Icon n="back" /></button><button class="ico" :title="on ? 'Pausa' : 'Reproducir'" :aria-label="on ? 'Pausar' : 'Reproducir'" @click="toggle">{{ on ? '❚❚' : '▶' }}</button><button class="ico" title="Siguiente" aria-label="Pista siguiente" @click="step(1)"><Icon n="next" /></button>
+          <div class="row"><button class="ico" title="Anterior" aria-label="Pista anterior" @click="step(-1)"><Icon n="back" /></button><button class="ico" :title="on ? 'Pausa' : 'Reproducir'" :aria-label="on ? 'Pausar' : 'Reproducir'" @click="toggle"><Icon :n="on ? 'pause' : 'play'" /></button><button class="ico" title="Siguiente" aria-label="Pista siguiente" @click="step(1)"><Icon n="next" /></button>
             <span class="soft tm">{{ clock(pos) || '0:00' }}</span><input v-if="!yt" class="grow" type="range" min="0" :max="len || 1" :value="pos" aria-label="Posición" @input="audio!.currentTime = Number(($event.target as HTMLInputElement).value) / 1000" /><span v-else class="grow" /><span class="soft tm">{{ clock(len) }}</span><input v-model.number="vol" type="range" min="0" max="100" style="width: 80px" aria-label="Volumen" title="Volumen" /></div></div>
         <button class="ico" title="Parar" aria-label="Parar" @click="stop"><Icon n="x" /></button>
     </section>

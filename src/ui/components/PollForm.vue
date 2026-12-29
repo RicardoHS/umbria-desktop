@@ -37,10 +37,9 @@ const remove = (i: number) => { polls.value = polls.value[i].id ? polls.value.ma
 defineExpose({ add: () => edit(-1) })
 </script>
 <template>
-  <div class="polls">
-    <div v-for="{ x, i } in shown" :key="i" class="roll"><Icon n="list" /><span class="grow cut">{{ x.titulo || 'Encuesta' }} <span class="soft">· {{ x.opciones?.filter((o: any) => !o.deleted).length }} opciones</span></span>
+  <div>
+    <div v-for="{ x, i } in shown" :key="i" class="roll tone-poll poll"><Icon n="poll" /><span class="grow cut">{{ x.titulo || 'Encuesta' }} <span class="soft">· {{ x.opciones?.filter((o: any) => !o.deleted).length }} opciones</span></span>
       <button type="button" class="ico" title="Editar encuesta" aria-label="Editar encuesta" @click="edit(i)"><Icon n="edit" /></button><PlayAsk icon-only label="Quitar encuesta" ask="¿Quitar?" yes="Quitar" @yes="remove(i)" /></div>
-    <button type="button" class="btn quiet" @click="edit(-1)"><Icon n="plus" />Encuesta</button>
     <PlayModal v-if="f" :title="at < 0 ? 'Nueva encuesta' : 'Editar encuesta'" @close="f = null">
       <form @submit.prevent="save">
         <label class="f">Pregunta<input v-model="f.titulo" class="field" required placeholder="¿Hacia dónde vamos?" /></label>
@@ -60,4 +59,4 @@ defineExpose({ add: () => edit(-1) })
     </PlayModal>
   </div>
 </template>
-<style scoped>fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 7px; justify-items: start; align-content: start } fieldset .row { width: 100% } legend { font-weight: 500; padding: 0; margin-bottom: 6px } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px } .num { width: 74px }</style>
+<style scoped>.poll { margin: 0 0 6px; padding-left: 14px; background: var(--wash) } .poll > svg { color: var(--accent) } fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 7px; justify-items: start; align-content: start } fieldset .row { width: 100% } legend { font-weight: 500; padding: 0; margin-bottom: 6px } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px } .num { width: 74px }</style>

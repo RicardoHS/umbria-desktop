@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { api } from '../lib/api'
 import { abs, clean } from '../lib/sanitize'
 import { toast } from '../lib/store'
+import { mod } from '../lib/util'
 import Icon from './Icon.vue'
 
 /**
@@ -16,9 +17,14 @@ const el = ref<HTMLElement>(), file = ref<HTMLInputElement>(), docs = ref(false)
 let own = ''
 
 // Mismas clases que el editor de la web, para que se vea igual en los dos sitios.
-const DOCS: [string, string][] = [['Carta', 'carta'], ['Diario', 'diario'], ['Grimorio', 'grimorio'], ['Informe', 'informe'], ['Expediente', 'expediente'], ['Telegrama', 'telegrama'], ['Terminal', 'terminal'], ['Radio', 'radio'], ['Rescate', 'rescate'], ['Se busca', 'se-busca'], ['Piedra', 'piedra'], ['Titular', 'titular'], ['Noticia', 'cuerpo_noticiero']]
+const DOCS: [string, string, string][] = [['Carta', 'carta', 'letter'], ['Diario', 'diario', 'diary'], ['Grimorio', 'grimorio', 'wiki'], ['Informe', 'informe', 'report'], ['Expediente', 'expediente', 'folder'], ['Telegrama', 'telegrama', 'send'], ['Terminal', 'terminal', 'terminal'], ['Radio', 'radio', 'radio'], ['Rescate', 'rescate', 'ransom'], ['Se busca', 'se-busca', 'wanted'], ['Piedra', 'piedra', 'stone'], ['Titular', 'titular', 'headline'], ['Noticia', 'cuerpo_noticiero', 'news']]
 const show = (v: string) => { if (el.value && v !== own) { el.value.innerHTML = clean(v); el.value.querySelectorAll('details').forEach((d) => { d.open = true }); own = v } }
-onMounted(() => { document.execCommand('defaultParagraphSeparator', false, 'p'); show(html.value) })
+// Los botones señalan el formato que hay donde está el cursor.
+const STATES = ['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList', 'justifyCenter'] as const
+const on = reactive<Record<string, boolean>>({})
+const where = () => { const inside = !!el.value?.contains(document.activeElement); for (const c of STATES) on[c] = inside && document.queryCommandState(c) }
+onMounted(() => { document.execCommand('defaultParagraphSeparator', false, 'p'); show(html.value); document.addEventListener('selectionchange', where) })
+onBeforeUnmount(() => document.removeEventListener('selectionchange', where))
 watch(html, show)
 
 function changed(e?: Event) {
@@ -30,7 +36,7 @@ function changed(e?: Event) {
   if (!el.value!.textContent?.trim() && !/<(img|iframe|hr|table)/i.test(v)) v = el.value!.innerHTML = ''
   html.value = own = v
 }
-function cmd(c: string, v?: string) { el.value!.focus(); document.execCommand(c, false, v); changed() }
+function cmd(c: string, v?: string) { el.value!.focus(); document.execCommand(c, false, v); changed(); where() }
 function selected() {
   const s = getSelection(), box = document.createElement('div')
   if (s?.rangeCount && el.value!.contains(s.anchorNode)) box.append(s.getRangeAt(0).cloneContents())
@@ -74,25 +80,39 @@ function key(e: KeyboardEvent) {
 defineExpose({ focus: () => el.value?.focus() })
 </script>
 <template>
-  <div class="tools" @mousedown.prevent>
-    <button type="button" class="ico" title="Negrita (Ctrl+B)" @click="cmd('bold')"><b>N</b></button>
-    <button type="button" class="ico" title="Cursiva (Ctrl+I)" @click="cmd('italic')"><i>K</i></button>
-    <button type="button" class="ico" title="Subrayado (Ctrl+U)" @click="cmd('underline')"><u>S</u></button>
-    <button type="button" class="ico" title="Tachado" @click="cmd('strikeThrough')"><s>T</s></button>
-    <template v-if="!compact">
-      <button type="button" class="ico" title="Lista" @click="cmd('insertUnorderedList')"><Icon n="list" /></button>
-      <button type="button" class="ico" title="Centrar" @click="cmd('justifyCenter')">≡</button>
-      <button type="button" class="ico" title="Separador" @click="cmd('insertHorizontalRule')">―</button>
-      <button type="button" class="btn quiet" title="Raya de diálogo" @click="cmd('insertText', '—')">—</button>
-      <button type="button" class="ico" title="Enlace" @click="link"><Icon n="link" /></button>
-      <button type="button" class="ico" title="Imagen" @click="file!.click()"><Icon n="image" /></button>
-      <button type="button" class="btn quiet" @click="spoiler">Espóiler</button>
-      <button type="button" class="btn quiet" :aria-expanded="docs" @click="docs = !docs">Documento</button>
-      <button type="button" class="btn quiet" title="Quitar formato" @click="cmd('removeFormat')">Limpiar</button>
-      <div v-if="docs" class="chips" style="width: 100%; padding: 4px"><button v-for="[t, c] in DOCS" :key="c" type="button" class="chip" @click="doc(c); docs = false">{{ t }}</button></div>
-    </template>
-    <slot />
+  <div class="ed">
+    <div class="tools" role="toolbar" :aria-label="`Formato${label ? ` de ${label}` : ''}`" @mousedown.prevent>
+      <span class="set">
+        <button type="button" class="ico" :class="{ on: on.bold }" :aria-pressed="!!on.bold" :title="`Negrita (${mod}+B)`" aria-label="Negrita" @click="cmd('bold')"><Icon n="bold" /></button>
+        <button type="button" class="ico" :class="{ on: on.italic }" :aria-pressed="!!on.italic" :title="`Cursiva (${mod}+I)`" aria-label="Cursiva" @click="cmd('italic')"><Icon n="italic" /></button>
+        <button type="button" class="ico" :class="{ on: on.underline }" :aria-pressed="!!on.underline" :title="`Subrayado (${mod}+U)`" aria-label="Subrayado" @click="cmd('underline')"><Icon n="underline" /></button>
+        <button type="button" class="ico" :class="{ on: on.strikeThrough }" :aria-pressed="!!on.strikeThrough" title="Tachado" aria-label="Tachado" @click="cmd('strikeThrough')"><Icon n="strike" /></button>
+      </span>
+      <template v-if="!compact">
+        <span class="set">
+          <button type="button" class="ico" :class="{ on: on.insertUnorderedList }" :aria-pressed="!!on.insertUnorderedList" title="Lista" aria-label="Lista" @click="cmd('insertUnorderedList')"><Icon n="bullets" /></button>
+          <button type="button" class="ico" :class="{ on: on.justifyCenter }" :aria-pressed="!!on.justifyCenter" title="Centrar" aria-label="Centrar" @click="cmd(on.justifyCenter ? 'justifyLeft' : 'justifyCenter')"><Icon n="center" /></button>
+          <button type="button" class="ico" title="Línea de separación" aria-label="Línea de separación" @click="cmd('insertHorizontalRule')"><Icon n="rule" /></button>
+          <button type="button" class="ico" title="Raya de diálogo (también escribiendo --)" aria-label="Raya de diálogo" @click="cmd('insertText', '—')"><Icon n="dialogue" /></button>
+        </span>
+        <span class="set">
+          <button type="button" class="ico" title="Convertir en enlace la dirección seleccionada" aria-label="Enlace" @click="link"><Icon n="url" /></button>
+          <button type="button" class="ico" title="Imagen" aria-label="Imagen" @click="file!.click()"><Icon n="picture" /></button>
+          <button type="button" class="ico" title="Espóiler: texto oculto hasta que se pulsa" aria-label="Espóiler" @click="spoiler"><Icon n="spoiler" /></button>
+          <button type="button" class="ico docs" :class="{ on: docs }" title="Documento: carta, diario, periódico…" aria-label="Documento" :aria-expanded="docs" @click="docs = !docs"><Icon n="scroll" /><Icon n="fold" class="ch" /></button>
+        </span>
+        <span class="set"><button type="button" class="ico" title="Quitar formato" aria-label="Quitar formato" @click="cmd('removeFormat')"><Icon n="unformat" /></button></span>
+      </template>
+      <slot />
+    </div>
+    <div v-if="docs" class="papers tone-doc" role="group" aria-label="Tipo de documento" @mousedown.prevent @keydown.esc.stop="docs = false"><button v-for="[t, c, i] in DOCS" :key="c" type="button" @click="doc(c); docs = false"><Icon :n="i" />{{ t }}</button></div>
+    <div ref="el" class="edit prose" contenteditable="true" spellcheck="true" lang="es" role="textbox" aria-multiline="true" :aria-label="label ?? placeholder ?? 'Texto'" :data-ph="props.placeholder" @input="changed" @blur="changed" @paste="paste" @keydown="key" />
+    <input ref="file" type="file" accept="image/*" hidden @change="upload(file!.files?.[0]); file!.value = ''" />
   </div>
-  <div ref="el" class="edit prose" contenteditable="true" spellcheck="true" lang="es" role="textbox" aria-multiline="true" :aria-label="label ?? placeholder ?? 'Texto'" :data-ph="props.placeholder" @input="changed" @blur="changed" @paste="paste" @keydown="key" />
-  <input ref="file" type="file" accept="image/*" hidden @change="upload(file!.files?.[0]); file!.value = ''" />
 </template>
+<style scoped>
+.papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px; padding: 8px; background: var(--wash); border-bottom: 1px solid var(--edge) }
+.papers button { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 7px; font-weight: 500; font-size: 13px }
+.papers button:hover { background: var(--raise) } .papers svg { color: var(--accent); width: 17px; height: 17px }
+.docs { width: auto !important; display: inline-flex; padding: 0 4px 0 6px; gap: 1px } .ch { width: 13px; height: 13px }
+</style>

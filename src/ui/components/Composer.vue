@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { canPost } from '../../core/scene-status'
 import { api, on } from '../lib/api'
 import { abs, text } from '../lib/sanitize'
@@ -17,17 +17,29 @@ const p = defineProps<{ game: number; scene: number; msg: number; title: string;
 const blocked = computed(() => !canPost(!!p.closed, p.canWrite, !!p.msg))
 const emit = defineEmits<{ close: []; sent: [number] }>()
 const key = `s${p.scene}:m${p.msg}`
-const html = ref(''), notes = ref(''), showNotes = ref(false), from = ref(0), to = ref<number[]>([]), info = ref<any>(null), error = ref('')
-const saved = ref(0), sending = ref(false), ready = ref(false), ed = ref<any>(), versions = ref<any[] | null>(null), dice = ref(false), rolls = ref<any[]>([])
-const formula = ref('1d20'), reason = ref(''), hidden = ref(false), serverId = ref(p.msg), conflict = ref(''), polls = ref<any[]>([]), music = ref(false)
+const html = ref(''), notes = ref(''), from = ref(0), to = ref<number[]>([]), info = ref<any>(null), error = ref('')
+const saved = ref(0), sending = ref(false), ready = ref(false), ed = ref<any>(), versions = ref<any[] | null>(null), rolls = ref<any[]>([])
+const formula = ref('1d20'), reason = ref(''), hidden = ref(false), serverId = ref(p.msg), conflict = ref(''), polls = ref<any[]>([])
 let dirty = false
-const later = ref(false), cut = ref(false), offline = computed(() => !!info.value?.offline)
+/** Herramientas del mensaje: de una en una, para que el texto no pierda su sitio. */
+type Tool = 'dice' | 'notes' | 'music' | 'poll' | 'history' | 'later'
+const TOOLS: { k: Tool; t: string; i: string }[] = [{ k: 'dice', t: 'Dados', i: 'dice' }, { k: 'notes', t: 'Notas', i: 'note' }, { k: 'music', t: 'Música', i: 'music' }, { k: 'poll', t: 'Encuesta', i: 'poll' }, { k: 'history', t: 'Historial', i: 'history' }]
+const HEAD: Partial<Record<Tool, [string, string, string]>> = { dice: ['dice', 'Tirar dados', 'Tirar guarda el mensaje en la web.'], notes: ['note', 'Notas', 'Van aparte, fuera del relato.'], music: ['music', 'Insertar música', ''], history: ['history', 'Versiones del borrador', 'Elige una para recuperarla.'], later: ['timer', 'Enviar más tarde', ''] }
+const tool = ref<Tool | ''>(''), head = computed(() => tool.value && HEAD[tool.value]), poll = ref<any>(), edNotes = ref<any>()
+const count = (k: Tool) => k === 'dice' ? rolls.value.length : k === 'poll' ? polls.value.filter((x) => !x.deleted).length : k === 'notes' ? Number(!!text(notes.value)) : 0
+async function use(k: Tool) {
+  if (k === 'poll') { tool.value = ''; return poll.value?.add() }
+  tool.value = tool.value === k ? '' : k
+  if (tool.value === 'history') { versions.value = null; versions.value = await api.draftVersions(key) }
+  if (tool.value === 'notes') { await nextTick(); edNotes.value?.focus() }
+}
+const cut = ref(false), offline = computed(() => !!info.value?.offline)
 const words = computed(() => text(html.value).split(' ').filter(Boolean).length)
 
 async function init() {
   const draft = await api.draft(key)
   if (draft) { ({ html: html.value, notes: notes.value } = draft.data); from.value = draft.data.from ?? 0; to.value = draft.data.to ?? []; serverId.value = draft.data.serverId || p.msg; rolls.value = draft.data.rolls ?? []; polls.value = draft.data.polls ?? []; saved.value = draft.updated }
-  showNotes.value = !!notes.value
+  if (text(notes.value)) tool.value = 'notes'
   ready.value = true
   try {
     const i = await api.composeInfo(p.scene, serverId.value || undefined)
@@ -37,7 +49,7 @@ async function init() {
     if (!draft) {
       from.value = cur?.id ?? 0
       to.value = i.destinatarios.filter((d: any) => d.selected).map((d: any) => d.personaje.id)
-      if (p.msg) { html.value = i.mensaje?.texto ?? ''; notes.value = i.mensaje?.notas ?? ''; showNotes.value = !!notes.value }
+      if (p.msg) { html.value = i.mensaje?.texto ?? ''; notes.value = i.mensaje?.notas ?? ''; if (text(notes.value)) tool.value = 'notes' }
     } else {
       if (!i.emisores.some((e: any) => e.id === from.value)) from.value = cur?.id ?? 0
       // Alguien cambió el mensaje en el servidor mientras había un borrador.
@@ -67,7 +79,7 @@ onMounted(() => { init(); addEventListener('blur', flush); addEventListener('bef
 onBeforeUnmount(() => { flush(); removeEventListener('blur', flush); removeEventListener('beforeunload', flush) })
 
 const args = (rolling: boolean) => ({
-  game: p.game, scene: p.scene, msg: serverId.value || undefined, html: html.value, notes: showNotes.value ? notes.value : '', from: from.value, to: to.value,
+  game: p.game, scene: p.scene, msg: serverId.value || undefined, html: html.value, notes: notes.value, from: from.value, to: to.value,
   tags: info.value?.etiquetas ?? [], boards: info.value?.tableros ?? [], polls: polls.value, rolling, draft: key,
 })
 const blank = () => !text(html.value) && !html.value.includes('<img') && !rolls.value.length && !polls.value.some((x) => !x.deleted)
@@ -110,7 +122,6 @@ const pics = ref<Record<number, string>>({})
 api.cached(`/partidas/api/get-pjs-cinta/${p.game}`, 3_600_000).then((r) => { pics.value = Object.fromEntries((r.data ?? []).map((c: any) => [c.id, c.imagen])) }).catch(() => {})
 const all = computed(() => info.value?.destinatarios?.length && info.value.destinatarios.every((d: any) => to.value.includes(d.personaje.id)))
 const everyone = () => { to.value = all.value ? [] : info.value.destinatarios.map((d: any) => d.personaje.id) }
-async function history() { versions.value = versions.value ? null : await api.draftVersions(key) }
 async function discard() {
   if (serverId.value && !p.msg) { if (rolls.value.length) return toast('Este mensaje ya tiene tiradas: no se puede descartar, solo enviar.', true); await api.deleteMessage(p.scene, serverId.value).catch(() => {}) }
   ready.value = false; dirty = false
@@ -118,7 +129,7 @@ async function discard() {
 }
 const insert = (h: string) => { html.value = `${html.value}${h}<p><br></p>`; ed.value?.focus() }
 /** Deja una tirada lista en el constructor: tirar guarda el mensaje, así que lo confirma el usuario. */
-const prepare = (r: { formula: string; motivo: string }) => { formula.value = r.formula; reason.value = r.motivo; dice.value = true }
+const prepare = (r: { formula: string; motivo: string }) => { formula.value = r.formula; reason.value = r.motivo; tool.value = 'dice' }
 // El mismo borrador, cambiado en otro equipo: se toma si aquí no se está escribiendo; lo de aquí queda en el historial.
 onScopeDispose(on(`draft:${key}`, async () => {
   if (dirty || sending.value) return
@@ -149,27 +160,43 @@ defineExpose({ insert, prepare })
       <p v-if="error" class="note" role="alert" style="margin: 0 0 6px; color: var(--bad)">{{ error }} <button v-if="cut && info && !blocked" class="btn" @click="enqueue()">Dejarlo en cola</button></p>
       <p v-if="offline && !blocked" class="note" style="margin: 0 0 6px">Sin conexión. Puedes escribir y enviarlo: saldrá solo cuando vuelva.</p>
       <p v-if="conflict" class="note" style="margin: 0 0 6px">El mensaje ha cambiado en la web desde que empezaste este borrador. <button class="btn" @click="html = conflict; conflict = ''">Usar la versión de la web</button> <button class="btn quiet" @click="conflict = ''">Seguir con la mía</button></p>
-      <Editor v-if="ready" ref="ed" v-model="html" placeholder="Escribe tu mensaje…" @submit="send">
-        <button type="button" class="btn quiet" :aria-expanded="dice" @click="dice = !dice"><Icon n="dice" />Dados</button>
-        <button type="button" class="btn quiet" :aria-expanded="showNotes" @click="showNotes = !showNotes">Notas</button>
-        <button type="button" class="btn quiet" :aria-expanded="music" @click="music = !music">Música</button>
-      </Editor>
-      <div v-if="showNotes"><Editor v-model="notes" compact placeholder="Notas fuera del relato" label="Notas" @submit="send" /></div>
-      <div v-if="dice" class="extra"><DiceBuilder :formula="formula" :motivo="reason" :busy="sending || !info || blocked" @use="(x) => { formula = x.formula; reason = x.motivo; roll() }"><label class="c"><input v-model="hidden" type="checkbox" />Oculta</label></DiceBuilder><p class="hint">Tirar guarda el mensaje en la web.</p></div>
-      <div v-if="music" class="extra"><MusicLibrary :game="game" pick @insert="insert" /></div>
+      <Editor v-if="ready" ref="ed" v-model="html" placeholder="Escribe tu mensaje…" @submit="send" />
+      <div v-for="(r, i) in rolls" :key="i" class="roll tone-dice added"><Icon n="dice" /><b>{{ r.total }}</b><span class="grow">{{ r.text }}</span><span v-for="(d, j) in r.dados" :key="j" class="d">{{ d.resultado }}</span></div>
       <PollForm v-if="info" ref="poll" v-model="polls" />
-      <div v-for="(r, i) in rolls" :key="i" class="roll" style="margin: 0 0 6px"><Icon n="dice" /><b>{{ r.total }}</b><span class="grow">{{ r.text }}</span><span v-for="(d, j) in r.dados" :key="j" class="d">{{ d.resultado }}</span></div>
-      <div v-if="versions" class="list" style="max-height: 170px; overflow: auto; margin: 0 0 8px">
-        <p v-if="!versions.length" class="soft">Todavía no hay versiones anteriores.</p>
-        <button v-for="v in versions" :key="v.ts" @click="html = v.data.html; notes = v.data.notes ?? ''; versions = null"><span class="soft" style="width: 90px">{{ when(v.ts) }}</span><span class="cut grow">{{ text(v.data.html).slice(0, 140) }}</span></button>
+      <div class="kit" role="group" aria-label="Añadir al mensaje">
+        <button v-for="x in TOOLS" :key="x.k" type="button" class="kt" :class="[`tone-${x.k}`, { on: tool === x.k }]" :title="x.t" :aria-label="x.t" :aria-expanded="x.k === 'poll' ? undefined : tool === x.k" :disabled="x.k === 'poll' && !info" @click="use(x.k)"><Icon :n="x.i" /><span>{{ x.t }}</span><em v-if="count(x.k)">{{ x.k === 'notes' ? '•' : count(x.k) }}</em></button>
       </div>
-      <SendLater v-if="later && !blocked" @pick="enqueue" @close="later = false" />
-      <div class="row">
-        <span class="duo"><button class="btn main" :disabled="sending || blocked" @click="send">{{ sending ? 'Enviando…' : offline ? 'Dejar en cola' : msg ? 'Guardar cambios' : 'Enviar' }}</button><button class="btn main" title="Enviar más tarde" aria-label="Enviar más tarde" :aria-expanded="later" :disabled="sending || !info || blocked" @click="later = !later"><Icon n="clock" /></button></span><kbd>{{ mod }} ↵</kbd>
-        <span class="soft grow" aria-live="polite">{{ words }} palabras<template v-if="saved"> · Borrador guardado</template></span>
-        <button class="btn quiet" @click="history">Historial</button><button class="btn quiet danger" @click="discard">Descartar</button>
+      <section v-if="head" class="panel" :class="`tone-${tool}`" :aria-label="head[1]">
+        <header><Icon :n="head[0]" /><strong>{{ head[1] }}</strong><span class="grow cut soft">{{ head[2] }}</span><button type="button" class="ico" title="Cerrar" :aria-label="`Cerrar ${head[1].toLowerCase()}`" @click="tool = ''"><Icon n="x" /></button></header>
+        <div class="body">
+          <DiceBuilder v-if="tool === 'dice'" :formula="formula" :motivo="reason" :busy="sending || !info || blocked" @use="(x) => { formula = x.formula; reason = x.motivo; roll() }"><label class="c"><input v-model="hidden" type="checkbox" />Oculta</label></DiceBuilder>
+          <Editor v-else-if="tool === 'notes'" ref="edNotes" v-model="notes" compact placeholder="Notas fuera del relato" label="Notas" @submit="send" />
+          <MusicLibrary v-else-if="tool === 'music'" :game="game" pick @insert="insert" />
+          <SendLater v-else-if="tool === 'later' && !blocked" @pick="enqueue" @close="tool = ''" />
+          <template v-else-if="tool === 'history'">
+            <p v-if="!versions" class="soft">Cargando…</p><p v-else-if="!versions.length" class="soft">Todavía no hay versiones anteriores.</p>
+            <div v-else class="list"><button v-for="v in versions" :key="v.ts" @click="html = v.data.html; notes = v.data.notes ?? ''; tool = ''"><span class="soft when">{{ when(v.ts) }}</span><span class="cut grow">{{ text(v.data.html).slice(0, 140) }}</span></button></div>
+          </template>
+        </div>
+      </section>
+      <div class="row foot">
+        <span class="duo"><button class="btn main" :disabled="sending || blocked" @click="send"><Icon :n="msg ? 'check' : offline ? 'clock' : 'send'" />{{ sending ? 'Enviando…' : offline ? 'Dejar en cola' : msg ? 'Guardar cambios' : 'Enviar' }}</button><button class="btn main" title="Enviar más tarde" aria-label="Enviar más tarde" :aria-expanded="tool === 'later'" :disabled="sending || !info || blocked" @click="use('later')"><Icon n="timer" /></button></span><kbd>{{ mod }} ↵</kbd>
+        <span class="soft grow cut" aria-live="polite">{{ words }} {{ words === 1 ? 'palabra' : 'palabras' }}<template v-if="saved"> · Borrador guardado</template></span>
+        <button class="btn quiet danger" @click="discard"><Icon n="trash" />Descartar</button>
       </div>
     </div>
   </section>
 </template>
-<style scoped>.closed { color: var(--soft); margin: 0 0 8px; padding: 7px 10px; background: var(--tint); border-radius: 6px; flex-wrap: wrap; font-size: 13px } .closed svg { width: 15px; height: 15px } .duo { display: flex } .duo .btn:first-child { border-radius: 7px 0 0 7px } .duo .btn:last-child { border-radius: 0 7px 7px 0; padding: 6px 8px; border-left-color: color-mix(in srgb, var(--on-accent) 30%, transparent) } .duo svg { width: 16px } .me { width: 34px; height: 38px; border-radius: 8px; font-size: 12px } .chip .face { width: 20px; height: 20px; border-radius: 50%; margin-left: -5px; font-size: 8px } .extra { max-height: 34vh; overflow: auto; margin-bottom: 8px; flex: 0 1 auto; min-height: 110px }</style>
+<style scoped>.closed { color: var(--soft); margin: 0 0 8px; padding: 7px 10px; background: var(--tint); border-radius: 6px; flex-wrap: wrap; font-size: 13px } .closed svg { width: 15px; height: 15px } .duo { display: flex } .duo .btn:first-child { border-radius: 7px 0 0 7px } .duo .btn:last-child { border-radius: 0 7px 7px 0; padding: 6px 8px; border-left-color: color-mix(in srgb, var(--on-accent) 30%, transparent) } .duo svg { width: 16px } .me { width: 34px; height: 38px; border-radius: 8px; font-size: 12px } .chip .face { width: 20px; height: 20px; border-radius: 50%; margin-left: -5px; font-size: 8px }
+.in > :deep(.ed) { min-height: 136px; flex-shrink: 20 }
+.added { margin: 0 0 6px; background: var(--wash) } .added > svg { color: var(--accent); margin-left: 6px }
+.kit { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 8px; flex: none }
+.kt { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 8px; border: 1px solid transparent; border-radius: 8px; font-weight: 500; color: var(--soft) }
+.kt svg { color: var(--accent) } .kt:hover:not(:disabled) { background: var(--wash); color: var(--text) } .kt.on { background: var(--wash); border-color: var(--edge); color: var(--text) } .kt:disabled { opacity: .5 }
+.kt em { font: 600 11px/17px var(--ui); min-width: 17px; padding: 0 4px; text-align: center; border-radius: 9px; background: var(--accent); color: var(--on-accent) }
+.panel { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-height: 38vh; margin-bottom: 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--wash); overflow: hidden }
+.panel header { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; flex: none } .panel header > svg { color: var(--accent) } .panel header .soft { font-size: 12.5px }
+.panel .body { padding: 2px 12px 12px; overflow: auto; min-height: 0 } .panel .list { margin: 0; background: var(--raise) } .panel :deep(.ed) { margin: 0 } .when { width: 90px }
+.foot { flex: none }
+@container view (max-width: 560px) { .kt { padding: 5px 9px } .kt span, .foot kbd, .panel header .soft { display: none } }
+</style>

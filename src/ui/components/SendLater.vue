@@ -16,4 +16,4 @@ const own = ref(local(day(1, 9))), at = computed(() => Date.parse(own.value)), o
     <p class="hint">Umbría Desktop tiene que estar abierta a esa hora; vale con que esté en la bandeja. Si no lo está, saldrá al abrirla.</p>
   </div>
 </template>
-<style scoped>.later { display: grid; gap: 8px; padding: 10px 0 }</style>
+<style scoped>.later { display: grid; gap: 10px } .chip { background: var(--raise) } .hint { margin: 0 }</style>
