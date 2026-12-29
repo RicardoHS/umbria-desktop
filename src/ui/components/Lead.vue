@@ -8,6 +8,7 @@ import { sceneMenu } from '../lib/menus'
 import { open, useCached } from '../lib/store'
 import { when } from '../lib/util'
 import Face from './Face.vue'
+import Shut from './Shut.vue'
 
 /** Lo que un director necesita saber sin abrir escena por escena. Una sola petición a la web; lo demás sale de la copia local. */
 const p = defineProps<{ game: number }>()
@@ -42,11 +43,11 @@ const late = (f: any) => f.retraso || f.days >= 7
     <p v-if="part.data.value && !people.length" class="soft">Todavía no hay jugadores.</p><p v-if="!part.data.value && !part.error.value" class="soft">Cargando…</p></div>
 
   <h2>Tiradas que parecen pendientes</h2>
-  <div v-if="rolls.length" class="list"><button v-for="r in rolls" :key="r.msg" v-menu="() => sceneMenu({ id: r.scene, game, title: r.title })" @click="go(r.scene, r.title, r.msg)"><span class="grow"><strong class="cut">{{ r.names.join(', ') }}</strong><span class="soft cut">{{ r.asked }}</span></span><span class="soft">{{ r.title }}, {{ when(r.when) }}</span></button></div>
+  <div v-if="rolls.length" class="list"><button v-for="r in rolls" :key="r.msg" v-menu="() => sceneMenu({ id: r.scene, game, title: r.title })" @click="go(r.scene, r.title, r.msg)"><span class="grow"><strong class="cut">{{ r.names.join(', ') }}</strong><span class="soft cut">{{ r.asked }}</span></span><span class="soft"><Shut :id="r.scene" />{{ r.title }}, {{ when(r.when) }}</span></button></div>
   <p v-else class="hint">Ninguna en lo que está guardado en este equipo. Se deduce del texto: mensajes que piden una tirada y destinatarios que no han tirado después.</p>
 
   <h2>Escenas en marcha</h2>
-  <div v-if="scenes.length" class="list"><button v-for="s in scenes" :key="s.id" v-menu="() => sceneMenu({ id: s.id, game, title: s.title })" @click="go(s.id, s.title)"><Face :src="s.by?.url" :name="s.by?.nombre" class="by" /><span class="grow"><strong class="cut">{{ s.title }}</strong><span class="soft cut">Lo último es de {{ s.by?.nombre }}, {{ when(s.last) }}</span></span>
+  <div v-if="scenes.length" class="list"><button v-for="s in scenes" :key="s.id" v-menu="() => sceneMenu({ id: s.id, game, title: s.title })" @click="go(s.id, s.title)"><Face :src="s.by?.url" :name="s.by?.nombre" class="by" /><span class="grow"><strong class="cut"><Shut :id="s.id" />{{ s.title }}</strong><span class="soft cut">Lo último es de {{ s.by?.nombre }}, {{ when(s.last) }}</span></span>
     <span v-if="s.waited.length" class="fs small" :title="`Sin responder a dirección: ${s.waited.map((d) => d.nombre).join(', ')}`"><Face v-for="d in s.waited.slice(0, 6)" :key="d.id" :src="d.imagen" :name="d.nombre" /></span><span v-if="s.mine" class="chip on">Te toca</span><span v-else-if="s.waited.length" class="soft">{{ s.waited.length === 1 ? 'Falta 1' : `Faltan ${s.waited.length}` }}</span></button></div>
   <p v-else class="hint">No hay escenas con movimiento guardadas en este equipo. Ábrelas o descarga la partida para verlas aquí.</p>
 </template>

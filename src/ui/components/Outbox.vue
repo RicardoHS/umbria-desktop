@@ -5,6 +5,7 @@ import { api, on } from '../lib/api'
 import { text } from '../lib/sanitize'
 import { attempt, open, state } from '../lib/store'
 import Icon from './Icon.vue'
+import Shut from './Shut.vue'
 
 /** Mensajes escritos que aún no han salido: los de una escena o, sin escena, todos. */
 const p = defineProps<{ scene?: number }>()
@@ -17,7 +18,7 @@ async function edit(q: Queued) { await attempt(api.unqueue(q.id)); open({ kind: 
 </script>
 <template>
   <div v-if="list.length" class="ob" role="status">
-    <div v-for="q in list" :key="q.id" class="row" :class="{ bad: q.state === 'error' }"><Icon :n="q.state === 'error' ? 'x' : 'clock'" /><span class="grow"><span class="cut">{{ scene ? '' : `${q.title}: ` }}{{ text(q.args.html).slice(0, 140) || 'Mensaje sin texto' }}</span><small>{{ said(q) }}</small></span>
+    <div v-for="q in list" :key="q.id" class="row" :class="{ bad: q.state === 'error' }"><Icon :n="q.state === 'error' ? 'x' : 'clock'" /><span class="grow"><span class="cut"><Shut v-if="!scene" :id="q.args.scene" />{{ scene ? '' : `${q.title}: ` }}{{ text(q.args.html).slice(0, 140) || 'Mensaje sin texto' }}</span><small>{{ said(q) }}</small></span>
       <button v-if="q.state === 'error' || q.at" class="btn quiet" :disabled="q.state === 'sending'" @click="attempt(api.requeue(q.id))">{{ q.state === 'error' ? 'Reintentar' : 'Enviar ya' }}</button><button class="btn quiet" :disabled="q.state === 'sending'" @click="edit(q)">Editar</button></div>
   </div>
 </template>

@@ -15,6 +15,7 @@ import { arrange } from '../lib/timeline'
 import { when } from '../lib/util'
 import { look } from '../lib/look'
 import { useIndexing } from '../lib/indexing'
+import Shut from '../components/Shut.vue'
 
 const creating = ref(false)
 const p = defineProps<{ tab: Tab; active: boolean }>()
@@ -54,7 +55,7 @@ const line = computed(() => arrange(scenes.value, 'story')), top = computed(() =
         <li v-for="s in c.scenes" :key="s.id" v-menu="() => sceneMenu(s)" class="st" :style="{ '--c': s.meta.color ?? 'var(--accent)' }">
           <button @click="open({ kind: 'scene', scene: s.id, game: s.game, title: s.title }, $event.ctrlKey)">
             <span class="soft when">{{ s.meta.date || (s.first ? when(s.first) : '') }}</span>
-            <span class="row"><strong>{{ s.title }}</strong><span v-if="s.finished" class="chip"><Icon n="lock" /> Cerrada</span><small v-else-if="s.finished === undefined" class="soft">Sin confirmar</small><span v-if="unread(s.id)" class="badge">{{ unread(s.id) }}</span></span>
+            <span class="row"><strong><Shut :on="s.finished" />{{ s.title }}</strong><small v-if="s.finished === undefined" class="soft">Sin confirmar</small><span v-if="unread(s.id)" class="badge">{{ unread(s.id) }}</span></span>
             <span v-if="s.meta.summary || s.desc" class="soft clamp">{{ s.meta.summary || text(clean(s.desc)) }}</span>
           </button>
           <button v-if="gm && s.canEdit" class="ico" title="Editar escena" @click="state.sceneForm = { game: s.game, id: s.id }"><Icon n="edit" /></button>

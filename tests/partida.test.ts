@@ -65,6 +65,18 @@ it('no confunde los permisos con el cierre ni los botones de edición con el est
   expect(parseScenes(html, 1).map(s => [s.id, s.finished])).toEqual([[9, true], [8, undefined]])
 })
 
+it('da las escenas cerradas de todas las partidas y avisa cuando una cambia', async () => {
+  const web = new FakeUmbria(), seen: string[] = [], b = new Backend(memorySql(), web.transport, (e) => seen.push(e))
+  put(b, 7, [], 1, { escena_finalizada: false })
+  put(b, 8, [], 1, { escena_finalizada: true })
+  put(b, 9, [], 1, {})
+  expect(b.closedScenes()).toEqual([8])
+  Object.assign(b, { sceneForm: async () => ({ id_escena: 7, texto_escena: '', escena_finalizada: true }) })
+  await b.sceneEdit(7)
+  expect(b.closedScenes()).toEqual([7, 8])
+  expect(seen).toContain('scenes')
+})
+
 it('revalida solo los falsos ambiguos de la caché anterior al migrar', () => {
   const sql = memorySql(), b = new Backend(sql, new FakeUmbria().transport, () => {})
   put(b, 7, [], 1, { escena_finalizada: false })

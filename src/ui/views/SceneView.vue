@@ -19,6 +19,7 @@ import { drop } from '../lib/menu'
 import { attempt, saveLayout, state, toast, type Tab } from '../lib/store'
 import { debounce } from '../lib/util'
 import { beside } from '../lib/wiki'
+import Shut from '../components/Shut.vue'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
 /** Páginas cargadas, en orden. El desplazamiento las va añadiendo por arriba y por abajo. */
@@ -207,8 +208,8 @@ const options = (m: Msg) => messageMenu(m, {
   <div ref="root" class="scene" :class="{ slim: !wide }" :style="{ '--aw': `${state.asideWidth}px` }">
     <div class="thread">
       <div class="bar">
-        <h1 class="cut" :title="tab.title">{{ tab.title }}</h1><span v-if="meta?.meta.date" class="chip"><Icon n="clock" style="width: 13px" />{{ meta.meta.date }}</span>
-        <span v-if="closed" class="chip scene-closed"><Icon n="lock" />Cerrada</span><span v-else-if="info && info.finished === undefined && meta?.finished === undefined" class="soft">Estado sin confirmar</span><span class="grow" /><span v-if="info" class="soft count">{{ info.total }} {{ info.total === 1 ? 'mensaje' : 'mensajes' }}</span>
+        <h1 class="cut" :title="tab.title"><Shut :on="closed" />{{ tab.title }}</h1><span v-if="meta?.meta.date" class="chip"><Icon n="clock" style="width: 13px" />{{ meta.meta.date }}</span>
+        <span v-if="!closed && info && info.finished === undefined && meta?.finished === undefined" class="soft">Estado sin confirmar</span><span class="grow" /><span v-if="info" class="soft count">{{ info.total }} {{ info.total === 1 ? 'mensaje' : 'mensajes' }}</span>
         <button v-if="gm" class="ico" title="Editar escena" aria-label="Editar escena" @click="state.sceneForm = { game: gameId, id: tab.scene! }"><Icon n="edit" /></button>
         <button class="ico" title="Más opciones" aria-label="Más opciones" @click="drop($event, sceneMenu({ id: tab.scene!, game: gameId, title: tab.title }, true))"><Icon n="more" /></button>
         <button class="ico" :class="{ on: panel }" title="Fichas, notas y combate" aria-label="Fichas, notas y combate" :aria-pressed="panel" @click="toPanel(!panel)"><Icon n="panel" /></button>
@@ -249,9 +250,6 @@ const options = (m: Msg) => messageMenu(m, {
   </div>
 </template>
 <style scoped>
-.scene.slim .thread > .bar .scene-closed { display: inline-flex }
-.scene-closed { color: var(--soft); flex-shrink: 0 }
-.scene-closed svg { width: 15px; height: 15px }
 .msgs { padding-bottom: 84px }
 .composer { padding-right: var(--bar, 0) }
 .scroll { outline: none }

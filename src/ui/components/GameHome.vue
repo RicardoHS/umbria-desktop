@@ -9,6 +9,7 @@ import { debounce, fullDate, when } from '../lib/util'
 import ReadingShelf from './ReadingShelf.vue'
 import Face from './Face.vue'
 import Icon from './Icon.vue'
+import Shut from './Shut.vue'
 
 const p = defineProps<{ game: number; scenes: Scene[]; active: boolean }>()
 const data = ref<Awaited<ReturnType<typeof api.gameOverview>>>(), filter = ref('')
@@ -43,7 +44,7 @@ watch(groups, gs => { if (!gs.some(g => g.key === filter.value && g.scenes.lengt
       <div><dt>Autores</dt><dd>{{ data?.authors ?? '…' }}</dd></div>
     </dl>
     <ReadingShelf :key="game" :game="game" :scenes="scenes" />
-    <div v-if="drafts.length" class="chips drafts"><button v-for="d in drafts" :key="d.key" class="btn" @click="open({ kind: 'scene', game, scene: d.scene, title: d.title, q: 'draft:' + d.msg })"><Icon n="edit" />Continuar borrador · {{ d.title }}</button></div>
+    <div v-if="drafts.length" class="chips drafts"><button v-for="d in drafts" :key="d.key" class="btn" @click="open({ kind: 'scene', game, scene: d.scene, title: d.title, q: 'draft:' + d.msg })"><Icon n="edit" /><span class="cut">Continuar borrador · <Shut :id="d.scene" />{{ d.title }}</span></button></div>
     <div class="columns">
       <section>
         <div class="row heading"><h2 class="grow">Últimos mensajes</h2><button class="ico" title="Buscar en la partida" aria-label="Buscar en la partida" @click="open({ kind: 'search', game, title: 'Buscar en la partida' })"><Icon n="search" /></button></div>
@@ -51,7 +52,7 @@ watch(groups, gs => { if (!gs.some(g => g.key === filter.value && g.scenes.lengt
         <button v-for="m in data?.latest" :key="m.id" class="post" @click="go(m.scene, m.title, $event, m.id)" @auxclick.middle="go(m.scene, m.title, $event, m.id)">
           <Face :src="m.face" :name="m.author" />
           <span class="body"><span class="row"><strong class="cut grow">{{ m.author || 'Sin firma' }}</strong><small class="soft" :title="fullDate(m.ts)">{{ when(m.ts) }}</small></span>
-            <span class="where cut">{{ m.title }}</span><span class="excerpt">{{ m.excerpt || 'Ver mensaje' }}</span>
+            <span class="where cut"><Shut :id="m.scene" />{{ m.title }}</span><span class="excerpt">{{ m.excerpt || 'Ver mensaje' }}</span>
           </span>
         </button>
         <p v-if="data && !data.total" class="empty">Los mensajes aparecerán aquí al abrir o descargar las escenas.</p>

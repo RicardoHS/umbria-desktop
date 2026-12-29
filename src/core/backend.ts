@@ -180,6 +180,8 @@ export class Backend {
 
   // ---------- lectura con caché ----------
   /** Fallo al refrescar por detrás: solo es «sin conexión» si no ha contestado el servidor. */
+  /** Avisa a quien mira esa partida y, con `scenes`, a quien mira escenas de todas. */
+  private scenesChanged(game: number) { this.emit(`scenes:${game}`); this.emit('scenes') }
   private late = (e: Error) => { if (!(e instanceof ApiError || e instanceof SessionEnded)) this.emit('offline', e.message) }
   private cacheRead(path: string, data: any, notify: boolean) {
     if (!this.db.setKv(`get:${path}`, data)) return
@@ -308,7 +310,7 @@ export class Backend {
           for (const s of list) s.finished = states.get(s.id) ?? s.finished
         }
       }
-      if (this.db.putScenes(game, list)) this.emit(`scenes:${game}`)
+      if (this.db.putScenes(game, list)) this.scenesChanged(game)
       this.db.setKv(`scenesAt:${game}`, Date.now())
       return this.db.scenes(game)
     })
@@ -331,7 +333,7 @@ export class Backend {
     const value = finished(f), scene = this.db.sceneById(id)
     if (scene && value !== undefined && value !== scene.finished) {
       this.db.setFinished(id, value)
-      this.emit(`scenes:${scene.game}`)
+      this.scenesChanged(scene.game)
     }
     return { ...f, texto_escena: stripMeta(f.texto_escena), meta: readMeta(f.texto_escena) }
   }
@@ -358,7 +360,7 @@ export class Backend {
     const closed = flag(change.finalizada)
     if (closed !== undefined && savedId) {
       this.db.setFinished(savedId, closed)
-      this.emit(`scenes:${game}`)
+      this.scenesChanged(game)
       this.emit(`scene:${savedId}`)
     }
     return savedId
@@ -391,7 +393,7 @@ export class Backend {
     const p = Math.max(1, Math.round(Number(d.meta.page)) || 1)
     const r = this.db.putPage(scene, d.meta.partida.id, p, d.meta, d.messages)
     if (r.changed) this.emit(`chronology:${d.meta.partida.id}`)
-    if (r.closureChanged) this.emit(`scenes:${d.meta.partida.id}`)
+    if (r.closureChanged) this.scenesChanged(d.meta.partida.id)
     if (r.closureChanged || r.permissionsChanged) this.emit(`sceneStatus:${scene}`, { finished: finished(d.meta), canWrite: flag(d.meta.permissions?.nuevo_mensaje) ?? false })
     return { ...r, page: p, meta: d.meta, messages: d.messages.map(veilMessage) }
   }
@@ -733,6 +735,7 @@ export class Backend {
   }
   gamePositions(game: number, scene: number) { return this.db.gamePositions(game, scene) }
   authors(game?: number) { return this.db.authors(game) }
+  closedScenes(): number[] { return this.allScenes().filter((s) => s.finished).map((s) => s.id) }
   allScenes() { return this.db.sql.all("select id, game, title, info from scenes where title<>'' order by game, pos").map(({ info, ...s }) => ({ ...s, finished: info ? finished(JSON.parse(info)) : undefined, gameTitle: this.db.kv(`game:${s.game}`)?.v?.title ?? '' })) }
   /** Mensajes guardados de cada escena descargada, para saber qué falta. */
   stored(game: number): Record<number, number> { return Object.fromEntries(this.db.sql.all('select s.id, (select count(*) from messages m where m.scene=s.id) n from scenes s where s.game=? and exists(select 1 from pages p where p.scene=s.id)', game).map((r) => [r.id, r.n])) }
@@ -881,7 +884,7 @@ export class Backend {
 export const EXPOSED = [
   'login', 'whoami', 'me', 'act', 'html', 'logout', 'cached', 'fresh', 'games', 'pmCount', 'refreshNews', 'scenes', 'sceneEdit', 'saveScene', 'moveScene', 'deleteScene',
   'cachedPage', 'openPage', 'locate', 'markUnread', 'indexGame', 'indexStatus', 'composeInfo', 'send', 'deleteMessage', 'transfer', 'roll', 'setField', 'sendPm', 'replyPm', 'readPm',
-  'forumReply', 'forumTopic', 'forumReact', 'forumFollow', 'forumRead', 'createGame', 'setNotifications', 'upload', 'search', 'sharedMusic', 'gamePositions', 'authors', 'allScenes',
+  'forumReply', 'forumTopic', 'forumReact', 'forumFollow', 'forumRead', 'createGame', 'setNotifications', 'upload', 'search', 'sharedMusic', 'gamePositions', 'authors', 'allScenes', 'closedScenes',
   'localScenes', 'drafts', 'draft', 'putDraft', 'dropDraft', 'draftVersions', 'pref', 'setPref', 'stats', 'clearCache', 'sceneText',
   'outbox', 'queue', 'unqueue', 'requeue', 'turns', 'snooze', 'refreshTurns', 'wiki', 'wikiSuggestions', 'putEntry', 'dropEntry', 'entryMessages', 'findInScene', 'recent', 'gameOverview', 'stored',
 ] as const satisfies readonly (keyof Backend)[]

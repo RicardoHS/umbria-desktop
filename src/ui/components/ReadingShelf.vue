@@ -6,6 +6,7 @@ import { keep, shelf, star, type Place } from '../lib/reading'
 import { attempt, open } from '../lib/store'
 import { when } from '../lib/util'
 import Icon from './Icon.vue'
+import Shut from './Shut.vue'
 
 const props = defineProps<{ game: number; scenes: Scene[] }>()
 const recent = computed(() => look.scene.history ? shelf.recent.filter(x => x.game === props.game) : [])
@@ -27,13 +28,13 @@ function clear() {
 <template>
   <div v-if="recent.length || stars.length" class="shelf">
     <div class="row heading">
-      <button v-if="recent.length" class="btn quiet grow" @click="go(recent[0])"><Icon n="next" /><strong>Continuar</strong><span class="cut">{{ title(recent[0]) }}</span></button>
+      <button v-if="recent.length" class="btn quiet grow" @click="go(recent[0])"><Icon n="next" /><strong>Continuar</strong><span class="cut"><Shut :id="recent[0].scene" />{{ title(recent[0]) }}</span></button>
       <button v-if="recent.length" class="btn quiet" :aria-expanded="section === 'recent'" @click="toggle('recent')"><Icon n="clock" />Historial</button>
       <button v-if="stars.length" class="btn quiet" :aria-expanded="section === 'stars'" @click="toggle('stars')"><Icon n="star" />Marcadores · {{ stars.length }}</button>
     </div>
     <div v-if="section && rows.length" class="entries">
       <div v-for="r in rows" :key="r.message" class="row">
-        <button class="row grow item" @click="go(r)"><span class="grow cut">{{ title(r) }} · {{ r.author }}<small v-if="r.excerpt" class="soft cut excerpt">{{ r.excerpt }}</small></span><small>{{ when(r.at) }}</small></button>
+        <button class="row grow item" @click="go(r)"><span class="grow cut"><Shut :id="r.scene" />{{ title(r) }} · {{ r.author }}<small v-if="r.excerpt" class="soft cut excerpt">{{ r.excerpt }}</small></span><small>{{ when(r.at) }}</small></button>
         <button v-if="section === 'stars'" class="ico" aria-label="Quitar marcador personal" title="Quitar marcador personal" @click="attempt(star(r))"><Icon n="x" /></button>
       </div>
       <button v-if="section === 'recent'" class="btn quiet" @click="clear" @blur="confirming = false">{{ confirming ? 'Confirmar borrado' : 'Borrar historial de esta partida' }}</button>

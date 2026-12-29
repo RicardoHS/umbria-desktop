@@ -13,6 +13,7 @@ import Cover from './Cover.vue'
 import Face from './Face.vue'
 import Icon from './Icon.vue'
 import Prose from './Prose.vue'
+import Shut from './Shut.vue'
 
 /** Siempre a la vista. Salta a partidas y escenas, busca dentro de los mensajes guardados y enseña el texto antes de abrirlo. Todo sale de la copia local: escribir aquí no pide nada a la web. */
 type Place = Omit<Tab, 'id'>
@@ -69,7 +70,7 @@ watch(() => state.palette, async (v) => {
   if (!v) { turn++; find.cancel(); input.value?.blur(); return }
   find()
   await nextTick(); input.value?.focus(); input.value?.select()
-  scenes.value = (await api.allScenes()).map((s: any) => ({ t: s.title, s: s.gameTitle + (s.finished ? ' · Cerrada' : ''), i: 'edit', w: unread(s.id) ? 60 : 0, place: { kind: 'scene', scene: s.id, game: s.game, title: s.title } }))
+  scenes.value = (await api.allScenes()).map((s: any) => ({ t: s.title, s: s.gameTitle, i: 'edit', w: unread(s.id) ? 60 : 0, place: { kind: 'scene', scene: s.id, game: s.game, title: s.title } }))
 })
 
 /** Vista previa de lo elegido: el mensaje con el anterior y el siguiente, o lo último de una escena. */
@@ -115,17 +116,17 @@ const options = (e: MouseEvent, x: Item) => { const p = x.place; if (p?.kind ===
           <template v-for="g in groups" :key="g.t"><h4>{{ g.t }}</h4>
             <button v-for="x in g.l" :key="`${x.t}${x.s}${x.hit?.id ?? x.place?.scene ?? ''}`" class="it" role="option" :aria-selected="x === at" :class="{ on: x === at, msg1: x.hit }" @mousemove="sel = flat.indexOf(x)" @click="run(x, how($event))" @auxclick.middle="run(x, 'back')" @contextmenu="options($event, x)">
               <Face v-if="x.hit" :src="x.hit.face" :name="x.t" /><Cover v-else-if="x.place?.game" :id="x.place.game" :image="state.games.find((y) => y.id === x.place!.game)?.image" :title="state.games.find((y) => y.id === x.place!.game)?.title ?? x.s ?? ''" /><span v-else class="cover ic"><Icon :n="x.i" /></span>
-              <span v-if="x.hit" class="grow tx"><span class="cut"><strong>{{ x.t }}</strong> <span class="soft">{{ x.s }}{{ x.hit.similar ? ' · Similar' : '' }}</span></span><span class="sn"><template v-for="(m, i) in marks(x.hit.snippet)" :key="i"><mark v-if="m.hit">{{ m.t }}</mark><template v-else>{{ m.t }}</template></template></span></span>
-              <span v-else class="grow tx cut">{{ x.t }}<span v-if="x.s" class="soft sub">{{ x.s }}</span></span>
+              <span v-if="x.hit" class="grow tx"><span class="cut"><strong>{{ x.t }}</strong> <span class="soft"><Shut :id="x.hit.scene" />{{ x.s }}{{ x.hit.similar ? ' · Similar' : '' }}</span></span><span class="sn"><template v-for="(m, i) in marks(x.hit.snippet)" :key="i"><mark v-if="m.hit">{{ m.t }}</mark><template v-else>{{ m.t }}</template></template></span></span>
+              <span v-else class="grow tx cut"><Shut v-if="x.place?.kind === 'scene'" :id="x.place.scene" />{{ x.t }}<span v-if="x.s" class="soft sub">{{ x.s }}</span></span>
               <span v-if="!x.hit && x.place?.scene && unread(x.place.scene)" class="badge">{{ unread(x.place.scene) }}</span><small v-if="x.hit" class="soft">{{ when(x.hit.ts) }}</small><kbd v-if="x.k">{{ x.k }}</kbd>
             </button></template>
           <p v-if="!flat.length" class="empty">Nada con ese nombre en lo que ya está guardado en este equipo.</p>
           <button v-if="text.length > 1 && !only" class="it all" @click="whole"><Icon n="search" />{{ more ? 'Ver todos los resultados, con filtros' : 'Buscar con filtros de personaje y fecha' }}</button>
         </div>
         <div v-if="view" class="pv" :key="view.key">
-          <header><strong>{{ view.title }}</strong><span class="soft">{{ view.sub }}</span></header>
+          <header><strong><Shut v-if="view.place?.kind === 'scene'" :id="view.place.scene" />{{ view.title }}</strong><span class="soft">{{ view.sub }}</span></header>
           <div class="pvs">
-            <template v-if="view.news"><button v-for="n in view.news" :key="n.id" class="sc new" @click="state.palette = false; open({ kind: 'scene', scene: n.id, game: view.place!.game, title: n.title })"><span class="grow cut">{{ n.title }}</span><span class="badge">{{ n.cantidad }}</span></button><p v-if="!view.news.length" class="soft">Sin mensajes nuevos.</p></template>
+            <template v-if="view.news"><button v-for="n in view.news" :key="n.id" class="sc new" @click="state.palette = false; open({ kind: 'scene', scene: n.id, game: view.place!.game, title: n.title })"><span class="grow cut"><Shut :id="n.id" />{{ n.title }}</span><span class="badge">{{ n.cantidad }}</span></button><p v-if="!view.news.length" class="soft">Sin mensajes nuevos.</p></template>
             <template v-else><Prose v-if="view.desc && !view.hit" class="soft small" style="margin-bottom: 14px" :html="view.desc" />
               <article v-for="m in view.msgs" :key="m.id" class="pm" :class="{ now: m.id === view.hit, dim: view.hit && m.id !== view.hit }"><Face :src="m.emisor.url" :name="m.emisor.nombre" /><div><strong>{{ m.emisor.nombre }}</strong> <small class="soft">{{ when(m.fecha * 1000) }}</small><Prose class="small" :html="m.texto" /></div></article>
               <p v-if="!view.msgs.length" class="soft">Esta escena todavía no está guardada en este equipo.</p></template>

@@ -11,6 +11,8 @@ import { debounce, when } from '../lib/util'
 import { folds, setFold } from '../lib/wiki'
 import Face from './Face.vue'
 import Icon from './Icon.vue'
+import { lockText } from '../lib/closed'
+import Shut from './Shut.vue'
 
 /** Una sección de mensajes de la entrada: los que ha escrito o los que la nombran. Se busca en lo guardado en este equipo. */
 const p = defineProps<{ entry: Entry; mode: 'by' | 'about'; title: string }>()
@@ -46,7 +48,7 @@ const parts = (s: string) => s.split(/(\x01[^\x02]*\x02)/).map((t) => ({ hit: t.
     <header><button class="t" :aria-expanded="!folded" @click="setFold(mode, !folded)"><Icon :n="folded ? 'next' : 'fold'" /><span class="cut">{{ title }}</span><em>{{ data.total.toLocaleString('es') }}</em></button>
       <div v-if="!folded" class="tools2">
         <label class="find"><Icon n="search" /><input v-model="f.q" type="search" :placeholder="mode === 'by' ? 'Buscar en lo que dice' : 'Buscar en estos mensajes'" :aria-label="`Buscar en ${title}`" /></label>
-        <select v-if="data.scenes.length > 1 || f.scene" v-model="f.scene" class="field" aria-label="Escena"><option :value="0">Todas las escenas</option><option v-for="s in data.scenes" :key="s.id" :value="s.id">{{ s.title || 'Escena' }} ({{ s.n }})</option></select>
+        <select v-if="data.scenes.length > 1 || f.scene" v-model="f.scene" class="field" aria-label="Escena"><option :value="0">Todas las escenas</option><option v-for="s in data.scenes" :key="s.id" :value="s.id">{{ lockText(s.id) }}{{ s.title || 'Escena' }} ({{ s.n }})</option></select>
         <select v-if="mode === 'about' && (data.authors.length > 1 || f.author)" v-model="f.author" class="field" aria-label="Quién lo dice"><option value="">Cualquiera</option><option v-for="a in data.authors" :key="a">{{ a }}</option></select>
         <button v-if="look.scene.bookmarks" class="ico" :class="{ on: f.starred }" title="Solo los que tienen estrella" aria-label="Solo los que tienen estrella" :aria-pressed="f.starred" @click="f.starred = !f.starred"><Icon n="star" /></button>
         <button class="btn quiet ord" :title="f.order === 'new' ? 'Primero los más recientes. Pulsa para invertir el orden.' : 'Primero los más antiguos. Pulsa para invertir el orden.'" @click="f.order = f.order === 'new' ? 'old' : 'new'"><Icon n="sort" :class="{ up: f.order === 'old' }" />{{ f.order === 'new' ? 'Recientes' : 'Antiguos' }}</button>
@@ -54,7 +56,7 @@ const parts = (s: string) => s.split(/(\x01[^\x02]*\x02)/).map((t) => ({ hit: t.
     </header>
     <template v-if="!folded">
       <article v-for="h in data.hits" :key="h.id" class="m" :class="{ st: stars.has(h.id) }">
-        <button class="to" @click="go(h, $event)" @auxclick.middle="go(h, $event)"><Face v-if="mode === 'about'" :src="h.face" :name="h.author" /><span class="tx"><small class="soft"><strong v-if="mode === 'about'">{{ h.author }}</strong><span class="cut">{{ h.sceneTitle || 'Escena' }}</span><time>{{ when(h.ts) }}</time></small>
+        <button class="to" @click="go(h, $event)" @auxclick.middle="go(h, $event)"><Face v-if="mode === 'about'" :src="h.face" :name="h.author" /><span class="tx"><small class="soft"><strong v-if="mode === 'about'">{{ h.author }}</strong><span class="cut"><Shut :id="h.scene" />{{ h.sceneTitle || 'Escena' }}</span><time>{{ when(h.ts) }}</time></small>
           <span class="prose small"><template v-for="(x, i) in parts(h.snippet)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span></span></button>
         <button v-if="look.scene.bookmarks" class="ico star" :class="{ on: stars.has(h.id) }" :aria-pressed="stars.has(h.id)" :title="stars.has(h.id) ? 'Quitar la estrella' : 'Poner una estrella'" :aria-label="stars.has(h.id) ? 'Quitar la estrella' : 'Poner una estrella'" @click="mark(h)"><Icon n="star" /></button>
       </article>

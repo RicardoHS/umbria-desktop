@@ -12,6 +12,7 @@ import { gamePage } from '../lib/read'
 import { usePage } from '../lib/readload'
 import { attempt, open, saveLayout, state, toast, type Tab } from '../lib/store'
 import { webUrl } from '../lib/weburl'
+import Shut from '../components/Shut.vue'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
 const path = computed(() => `/partidas/${p.tab.ref}`)
@@ -49,7 +50,7 @@ const copy = async () => { try { await navigator.clipboard.writeText(webUrl(p.ta
         <p v-if="!g.texts.length" class="soft">La dirección no ha escrito una presentación.</p>
         <section v-if="!mine" class="tx"><h2>Escenas abiertas al público</h2>
           <button v-if="!scenes" class="btn" :disabled="peeking" @click="peek"><Icon n="eye" />{{ peeking ? 'Mirando…' : 'Ver si hay alguna' }}</button>
-          <div v-else-if="scenes.length" class="list"><button v-for="s in scenes" :key="s.id" @click="open({ kind: 'scene', scene: s.id, game: id, title: s.title })"><Icon n="book" /><span class="grow cut">{{ s.title }}</span></button></div>
+          <div v-else-if="scenes.length" class="list"><button v-for="s in scenes" :key="s.id" @click="open({ kind: 'scene', scene: s.id, game: id, title: s.title })"><Icon n="book" /><span class="grow cut"><Shut :id="s.id" />{{ s.title }}</span></button></div>
           <p v-else class="soft">Para leer esta partida hay que participar en ella o tener un pase VIP.</p></section>
         <ReadDebate v-if="g.debate" :key="g.debate" kind="partidas" :id="g.debate" />
       </div>

@@ -11,6 +11,7 @@ import { popup, type Items } from '../lib/menu'
 import { text } from '../lib/sanitize'
 import { attempt, open, openAside, state, toast, useCached, type Tab } from '../lib/store'
 import { when } from '../lib/util'
+import Shut from '../components/Shut.vue'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
 const moves = useCached(() => MOVES), turns = ref<Turn[]>([]), known = ref(false)
@@ -33,16 +34,16 @@ const check = () => { attempt(api.refreshNews()); attempt(api.refreshTurns()) }
     <div class="row top"><div class="grow"><h1>{{ title }}</h1><p class="soft">{{ state.offline ? 'Sin conexión: esto es lo último guardado.' : state.synced ? `Comprobado ${when(state.synced)}` : 'Comprobando novedades…' }}</p></div><button class="btn" @click="check">Comprobar ahora</button></div>
 
     <div v-if="fresh.length" class="new"><button v-for="{ g, n } in fresh" :key="n.id" v-menu="() => sceneMenu({ id: n.id, game: g.id, title: n.title })" class="nw" @click="go({ kind: 'scene', scene: n.id, game: g.id, title: n.title }, $event)" @auxclick.middle="open({ kind: 'scene', scene: n.id, game: g.id, title: n.title }, true)">
-      <Cover :id="g.id" :image="g.image" :title="g.title" /><span class="grow"><span class="soft cut">{{ g.title }}</span><strong>{{ n.title }}</strong><small class="soft">{{ when(n.fecha) }}</small></span><span class="badge">{{ n.cantidad }}</span></button></div>
+      <Cover :id="g.id" :image="g.image" :title="g.title" /><span class="grow"><span class="soft cut">{{ g.title }}</span><strong><Shut :id="n.id" />{{ n.title }}</strong><small class="soft">{{ when(n.fecha) }}</small></span><span class="badge">{{ n.cantidad }}</span></button></div>
 
     <template v-if="turns.length"><h2>Te toca escribir</h2>
-      <div class="list tl"><div v-for="t in turns" :key="t.id" v-menu="() => options(t)"><button class="row grow" @click="go({ kind: 'scene', scene: t.id, game: t.game, title: t.title }, $event)"><Cover :id="t.game" :image="image(t.game) ?? t.image" :title="t.gameTitle" /><span class="grow"><strong class="cut">{{ t.title }}</strong><span class="soft cut">{{ t.gameTitle }} · Última respuesta: {{ t.last }}</span></span></button>
+      <div class="list tl"><div v-for="t in turns" :key="t.id" v-menu="() => options(t)"><button class="row grow" @click="go({ kind: 'scene', scene: t.id, game: t.game, title: t.title }, $event)"><Cover :id="t.game" :image="image(t.game) ?? t.image" :title="t.gameTitle" /><span class="grow"><strong class="cut"><Shut :id="t.id" />{{ t.title }}</strong><span class="soft cut">{{ t.gameTitle }} · Última respuesta: {{ t.last }}</span></span></button>
         <span class="wait" :class="{ late: t.late }" :title="t.limit ? `El ritmo de la partida es de ${t.limit} días` : ''">{{ wait(t) }}<small v-if="t.late">Fuera de plazo</small></span>
         <button class="btn" @click="open({ kind: 'scene', scene: t.id, game: t.game, title: t.title, q: 'write' })">Escribir</button><button class="ico" title="Más tarde" aria-label="Más tarde" @click="popup($event, options(t), true)"><Icon n="clock" /></button></div></div></template>
 
     <Outbox class="obx" />
     <template v-if="state.drafts.length"><h2>Borradores</h2>
-      <div class="list"><button v-for="d in state.drafts" :key="d.key" @click="go({ kind: 'scene', scene: d.scene, game: d.game, title: d.title, q: `draft:${d.msg}` }, $event)"><Cover :id="d.game" :image="image(d.game)" :title="state.games.find((g) => g.id === d.game)?.title ?? d.title" /><span class="grow"><strong class="cut">{{ d.title }}</strong><span class="soft cut">{{ text(d.data.html).slice(0, 160) || 'Sin texto' }}</span></span><span class="soft">{{ when(d.updated) }}</span></button></div></template>
+      <div class="list"><button v-for="d in state.drafts" :key="d.key" @click="go({ kind: 'scene', scene: d.scene, game: d.game, title: d.title, q: `draft:${d.msg}` }, $event)"><Cover :id="d.game" :image="image(d.game)" :title="state.games.find((g) => g.id === d.game)?.title ?? d.title" /><span class="grow"><strong class="cut"><Shut :id="d.scene" />{{ d.title }}</strong><span class="soft cut">{{ text(d.data.html).slice(0, 160) || 'Sin texto' }}</span></span><span class="soft">{{ when(d.updated) }}</span></button></div></template>
 
     <template v-if="quiet.length"><h2>{{ news.length ? 'Las demás partidas' : 'Tus partidas' }}</h2>
       <div class="shelf"><button v-for="g in quiet" :key="g.id" v-menu="() => gameMenu(g)" class="gm" :class="{ paused: g.paused }" :title="g.title" @click="go({ kind: 'game', game: g.id, title: g.title }, $event)" @auxclick.middle="open({ kind: 'game', game: g.id, title: g.title }, true)"><Cover :id="g.id" :image="g.image" :title="g.title" /><strong>{{ g.title }}</strong><small class="soft">{{ g.role === 'director' ? 'La diriges' : g.role === 'vip' ? 'VIP' : 'Juegas' }}{{ g.paused ? ' · En pausa' : g.last ? ` · ${when(g.last)}` : '' }}</small></button></div></template>

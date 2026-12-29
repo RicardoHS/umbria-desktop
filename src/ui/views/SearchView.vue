@@ -12,6 +12,8 @@ import { copy, placeItems } from '../lib/menus'
 import { SITE } from '../lib/route'
 import { attempt, open, openAside, state, type Tab } from '../lib/store'
 import { debounce, when } from '../lib/util'
+import { lockText } from '../lib/closed'
+import Shut from '../components/Shut.vue'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
 const web = ref<HTMLElement>()
@@ -87,7 +89,7 @@ watch(busy, async (running) => {
     <div class="big"><Icon n="search" /><input ref="input" v-model="q" placeholder='Busca en los mensajes, o entre comillas para una frase: "la puerta roja"' aria-label="Buscar en los mensajes" /></div>
     <div class="row" style="margin: 12px 0; flex-wrap: wrap">
       <select v-model="game" class="field" aria-label="Partida" style="max-width: 220px"><option :value="0">Todas las partidas</option><option v-for="g in state.games" :key="g.id" :value="g.id">{{ g.title }}</option></select>
-      <select v-if="scenes.length" v-model="scene" class="field" aria-label="Escena" style="max-width: 200px"><option :value="0">Todas las escenas</option><option v-for="s in scenes" :key="s.id" :value="s.id">{{ s.title }}</option></select>
+      <select v-if="scenes.length" v-model="scene" class="field" aria-label="Escena" style="max-width: 200px"><option :value="0">Todas las escenas</option><option v-for="s in scenes" :key="s.id" :value="s.id">{{ lockText(s.id) }}{{ s.title }}</option></select>
       <select v-model="author" class="field" aria-label="Personaje" style="max-width: 200px"><option value="">Cualquier personaje</option><option v-if="author && !authors.includes(author)">{{ author }}</option><option v-for="a in authors" :key="a">{{ a }}</option></select>
       <label class="c soft">Desde<input v-model="from" type="date" class="field" /></label><label class="c soft">hasta<input v-model="to" type="date" class="field" /></label>
       <select v-model="order" class="field" aria-label="Orden"><option value="rank">Lo más parecido primero</option><option value="new">Lo más nuevo primero</option><option value="old">Lo más antiguo primero</option></select>
@@ -106,7 +108,7 @@ watch(busy, async (running) => {
     </div>
     <p v-if="done && hits.length" class="hint" aria-live="polite">{{ hits.length }}{{ more ? ' o más' : '' }} {{ hits.length === 1 ? 'resultado' : 'resultados' }} en {{ ms < 1 ? 'menos de 1' : Math.round(ms) }} ms</p>
     <div v-if="hits.length" class="hits"><button v-for="h in hits" :key="h.id" v-menu="() => [...placeItems(place(h)), '-', { t: 'Copiar enlace al mensaje', i: 'link', run: () => copy(`${SITE}/partidas/mensaje/${h.id}`) }, { t: `Solo lo que dice ${h.author}`, i: 'user', run: () => { author = h.author } }]" @click="go(h, $event)" @auxclick.middle="open(place(h), true)">
-      <Face :src="h.face" :name="h.author" /><span class="grow"><span class="row"><strong class="cut">{{ h.author }}</strong><small v-if="h.similar" class="chip">Similar</small><span class="soft cut grow">{{ h.sceneTitle }}{{ game ? '' : ` · ${h.gameTitle}` }}</span><span class="soft">{{ when(h.ts) }}</span></span><span class="prose small"><template v-for="(x, i) in parts(h.snippet)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span></span></button></div>
+      <Face :src="h.face" :name="h.author" /><span class="grow"><span class="row"><strong class="cut">{{ h.author }}</strong><small v-if="h.similar" class="chip">Similar</small><span class="soft cut grow"><Shut :id="h.scene" />{{ h.sceneTitle }}{{ game ? '' : ` · ${h.gameTitle}` }}</span><span class="soft">{{ when(h.ts) }}</span></span><span class="prose small"><template v-for="(x, i) in parts(h.snippet)" :key="i"><mark v-if="x.hit">{{ x.t }}</mark><template v-else>{{ x.t }}</template></template></span></span></button></div>
     <button v-if="more" class="btn" style="margin-top: 12px" @click="next" :disabled="pending">Ver más</button>
     <p v-if="status && (look.scene.indexProgress || failed.length)" role="status" class="hint">{{ status }} <button v-if="failed.length && !busy" class="btn quiet" @click="download(true)">Reintentar solo las fallidas</button></p>
     <div v-if="!hits.length" class="empty"><h2>{{ done ? 'Sin resultados en este equipo' : 'Buscador' }}</h2>{{ total }} mensajes guardados. Se busca solo en lo que ya se ha descargado.<br /><button class="btn" :disabled="busy || (!game && !state.games.length)" @click="download()">{{ busy ? 'Descargando…' : game ? 'Descargar esta partida entera' : 'Descargar todas mis partidas' }}</button></div>

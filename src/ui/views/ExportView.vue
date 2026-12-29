@@ -8,6 +8,7 @@ import { toEpub, toPrint, type BookScene } from '../lib/book'
 import { useIndexing } from '../lib/indexing'
 import { openWeb, state, toast, type Tab } from '../lib/store'
 import { arrange } from '../lib/timeline'
+import Shut from '../components/Shut.vue'
 
 /** Convierte la partida guardada en este equipo en un libro. No pide nada a la web salvo las imágenes y lo que falte por descargar. */
 const p = defineProps<{ tab: Tab }>()
@@ -45,7 +46,7 @@ async function make() {
     <div class="cols"><div>
       <div class="row"><h2 class="grow">Escenas</h2><select v-model="order" class="field" aria-label="Orden"><option value="story">En el orden de la historia</option><option value="manual">En el orden del director</option></select></div>
       <section v-for="(c, i) in groups" :key="i"><button v-if="c.name" class="chap" title="Marcar o quitar todas" @click="flip(c.scenes)">{{ c.name }}</button>
-        <label v-for="s in c.scenes" :key="s.id" class="c sl"><input type="checkbox" :checked="picked.includes(s.id)" @change="toggle(s.id)" /><span class="grow cut">{{ s.title }}</span><small :class="missing(s) ? 'miss' : 'soft'">{{ missing(s) < 0 ? 'Sin descargar' : missing(s) ? `Faltan ${missing(s)} mensajes` : have[s.id] === 1 ? '1 mensaje' : `${have[s.id]} mensajes` }}</small></label></section>
+        <label v-for="s in c.scenes" :key="s.id" class="c sl"><input type="checkbox" :checked="picked.includes(s.id)" @change="toggle(s.id)" /><span class="grow cut"><Shut :id="s.id" />{{ s.title }}</span><small :class="missing(s) ? 'miss' : 'soft'">{{ missing(s) < 0 ? 'Sin descargar' : missing(s) ? `Faltan ${missing(s)} mensajes` : have[s.id] === 1 ? '1 mensaje' : `${have[s.id]} mensajes` }}</small></label></section>
       <p v-if="!scenes.length" class="empty">Aún no hay escenas que puedas ver.</p>
     </div><form class="card op" @submit.prevent="make">
       <div class="seg"><button type="button" :class="{ on: kind === 'epub' }" @click="kind = 'epub'">EPUB</button><button type="button" :class="{ on: kind === 'pdf' }" @click="kind = 'pdf'">PDF</button></div>
