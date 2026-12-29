@@ -3,11 +3,14 @@ import { fold } from './search'
 
 export type Portrait = { author: string; image: string; char?: number }
 export type Pixels = Map<string, Uint8ClampedArray>
+/** Con estos nombres escribe quien dirige cuando narra, no un personaje. */
+export const narrator = (name: string) => /^(?:(?:el |la )?(?:director(?:a|\/a)?|master|narrador(?:a|\/a)?)|dj|gm|pnjs?|npcs?|sistema)$/.test(fold(name.trim()))
+/** Vacío si no hay retrato o es uno de los dibujos genéricos de la web. */
 export function portraitKey(image?: string) {
   if (!image) return ''
   try {
     const u = new URL(image, 'https://www.comunidadumbria.com')
-    if (!/^https?:$/.test(u.protocol) || /(?:sin[_-]?(?:foto|avatar|imagen|retrato)|default|placeholder|anonimo|no[_-]?image|\/static\/(?:user\/static\/)?img\/)/i.test(u.pathname)) return ''
+    if (!/^https?:$/.test(u.protocol) || /(?:sin[_-]?(?:foto|avatar|imagen|retrato)|default|placeholder|anonimo|no[_-]?image|\/static\/(?:user\/static\/|partidas\/|umbria\/)*imgs?\/)/i.test(u.pathname)) return ''
     for (const k of ['w', 'h', 'width', 'height', 'size', 'v', 'ts']) u.searchParams.delete(k)
     return u.hostname + u.pathname + u.search
   } catch { return '' }
@@ -41,7 +44,7 @@ export function attachPortraits(entries: Entry[], faces: Portrait[], pixels: Pix
   const proposed = new Map<string, { name: string; people: Set<Entry> }>()
   for (const { char, author, image } of faces) {
     const key = portraitKey(image)
-    if (!author || !key || /^(director|master|narrador|pnj|jugador|desconocido)\b/i.test(fold(author))) continue
+    if (!author || !key || narrator(author) || /^(director|master|narrador|pnj|jugador|desconocido)\b/i.test(fold(author))) continue
     const set = new Set<Entry>()
     if (char) {
       const byId = ids.get(char)

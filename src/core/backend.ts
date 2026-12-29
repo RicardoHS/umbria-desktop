@@ -774,7 +774,7 @@ export class Backend {
       for (;;) {
         signal.throwIfAborted()
         const rows = this.db.sql.all<Passage>(`select id,scene,author,text,char_id as char,
-          json_extract(json,'$.emisor.rol') as role, json_extract(json,'$.emisor.url') as image
+          json_extract(json,'$.emisor.url') as image
           from messages where game=? and id>? order by id limit 80`, game, at)
         for (const row of rows) index.add(row)
         if (rows.length < 80) return { terms: index.entries(game), faces: [...index.faces.values()] }

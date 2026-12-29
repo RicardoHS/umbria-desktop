@@ -1,8 +1,8 @@
-import { attachPortraits, portraitKey, type Pixels, type Portrait } from './portraits'
+import { attachPortraits, narrator, portraitKey, type Pixels, type Portrait } from './portraits'
 import { fold } from './search'
 import type { Entry, WikiKind } from './wiki'
 
-export interface Passage { id: number; scene: number; author: string; text: string; role?: string; char?: number; image?: string }
+export interface Passage { id: number; scene: number; author: string; text: string; char?: number; image?: string }
 type Term = { name: string; kind: WikiKind; count: number; scenes: Set<number>; proper: boolean; named: boolean; last: number }
 const skip = new Set(`
  acciones ademas ahora algo alguien antes apenas aquel aquella aqui asi asunto aun aunque bastante bien buena
@@ -40,7 +40,12 @@ export class WikiIndex {
     if (author) this.authors.add(author)
     const key = portraitKey(row.image)
     if (author && key && row.image) this.faces.set([row.char, author, key].join('|'), { author: row.author, image: row.image, char: row.char })
-    if (author && /^(pnj|npc|personaje no jugador)$/i.test(row.role ?? '')) this.actors.set(row.char ? 'pj-' + row.char : author, row)
+    // El rol del mensaje es un subtítulo libre. Quien dirige escribe con el nombre y el retrato que quiera, sin identificador,
+    // o con un personaje suyo. Los que figuran en el reparto se descartan después, en `withSuggestions`.
+    if (author && !narrator(row.author)) {
+      const id = row.char ? 'pj-' + row.char : author
+      this.actors.set(id, { ...row, image: key ? row.image : this.actors.get(id)?.image })
+    }
     const add = (name: string, proper: boolean, named = false) => {
       const key = fold(name), word = key.split(' ')[0]
       if (key.length < 4 || skip.has(word) || key.length > 90) return
@@ -96,7 +101,7 @@ export function withSuggestions(entries: Entry[], suggestions: Entry[], hidden: 
   const chars = new Set(entries.map(e => e.char).filter(Boolean))
   const dismissed = new Set(hidden)
   return entries.concat(suggestions.filter(e =>
-    !dismissed.has(e.id) && (e.char ? !chars.has(e.char) : !names.has(fold(e.name)))))
+    !dismissed.has(e.id) && !chars.has(e.char) && !names.has(fold(e.name))))
 }
 
 /** Un PNJ sin identificador puede ser un alias. Si se añadiera antes de comparar,

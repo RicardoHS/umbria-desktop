@@ -17,7 +17,7 @@ describe('enciclopedia automática', () => {
       expect.objectContaining({ name: 'Capitán Mauro', kind: 'pnj' }),
       expect.objectContaining({ name: 'astrolabio', kind: 'termino' }),
     ]))
-    expect(terms.some(t => ['Tania', 'Roldán', 'Ahora', 'mano', 'tiempo', 'Bruma'].includes(t.name))).toBe(false)
+    expect(terms.some(t => t.mentions && ['Tania', 'Roldán', 'Ahora', 'mano', 'tiempo', 'Bruma'].includes(t.name))).toBe(false)
     const note = cleanEntry({ game: 1, kind: 'lugar', aliases: ['Castillo de Bruma'], name: 'Casa' })
     const list = withSuggestions([note], terms, ['auto-astrolabio'])
     expect(list.filter(x => x.name === 'Castillo de Bruma' || x.name === 'astrolabio')).toEqual([])
@@ -34,7 +34,7 @@ describe('enciclopedia automática', () => {
   it('solo lee lo descargado para esta partida y elimina propuestas al borrar los mensajes', async () => {
     const web = new FakeUmbria(), b = new Backend(memorySql(), web.transport, () => {})
     b.db.putPage(8, 1, 1, { escena: { title: 'R' }, partida: { id: 1 }, pages: 1, messages: 1 },
-      [{ id: 102, fecha: 5, emisor: { nombre: 'Agente', rol: 'PNJ', url: '/a.jpg', id_personaje: 6 }, texto: 'Hola' } as any])
+      [{ id: 102, fecha: 5, emisor: { nombre: 'Agente', rol: 'Aventurera', url: '/a.jpg', id_personaje: 6 }, texto: 'Hola' } as any])
     expect((await b.wikiSuggestions(2)).terms).toEqual([])
     const first = await b.wikiSuggestions(1)
     expect(first.terms[0]).toMatchObject({ name: 'Agente', kind: 'pnj', image: '/a.jpg', char: 6 })
@@ -62,7 +62,7 @@ describe('enciclopedia automática', () => {
   })
   it('comprueba el retrato antes de crear otro PNJ si el mensaje lleva un alias sin ID', () => {
     const index = new WikiIndex()
-    index.add({ id: 1, scene: 1, text: '', role: 'PNJ', author: 'Lince', image: '/d.png?w=64' })
+    index.add({ id: 1, scene: 1, text: '', author: 'Lince', image: '/d.png?w=64' })
     const data = { terms: index.entries(1), faces: [...index.faces.values()] }
     const dora = { id: 7, nombre: 'Dora', imagen: '/d.png' }
     const cast = characterEntries(1, [], [dora])
@@ -73,6 +73,26 @@ describe('enciclopedia automática', () => {
     const shared = characterEntries(1, [], [dora, { ...dora, id: 8, nombre: 'Juan' }])
     expect(enrichEntries(shared, data, [], true)).toHaveLength(3)
     expect(shared.flatMap(c => c.aliases)).toEqual([])
+  })
+  it('reconoce los PNJ por el nombre y el retrato con que escribe quien dirige', () => {
+    const index = new WikiIndex(), generic = '/static/partidas/imgs/director.png'
+    const post = (id: number, author: string, image: string, char?: number) => index.add({ id, scene: 1, text: 'Hola.', author, image, char })
+    post(1, 'Director/a', generic); post(2, 'Narradora', '/n.png')
+    post(3, 'Ernesto', '/static/user/imagenes/e.png'); post(4, 'ernesto', generic)
+    post(5, 'Goblin tutor', '/static/user/imagenes/g.png', 31)
+    post(6, 'Aldara', '/static/user/static/umbria/imgs/goblin_novato.png', 7); post(7, 'Tabernero', '', 8)
+    const data = { terms: index.entries(1), faces: [...index.faces.values()] }
+    const cast = characterEntries(1, [], [{ id: 7, nombre: 'Aldara', jugadores: [{}] }, { id: 8, nombre: 'Tabernero', jugadores: [] }])
+    const list = enrichEntries(cast, data, [], true)
+    expect(list.map(e => [e.name.toLowerCase(), e.kind, e.image])).toEqual([
+      ['aldara', 'pj', undefined], ['tabernero', 'pnj', undefined],
+      ['goblin tutor', 'pnj', '/static/user/imagenes/g.png'], ['ernesto', 'pnj', '/static/user/imagenes/e.png'],
+    ])
+    expect(enrichEntries(cast, data, ['auto-ernesto'], true).some(e => e.name.toLowerCase() === 'ernesto')).toBe(false)
+  })
+  it('el dibujo por defecto de la web no une a dos personajes', () => {
+    for (const image of ['/static/partidas/imgs/director.png', '/static/user/static/umbria/imgs/goblin_novato.png']) expect(portraitKey(image)).toBe('')
+    expect(portraitKey('/static/user/imagenes/partidas/pjs/1.png')).not.toBe('')
   })
   it('acepta la misma ilustración recomprimida, jamás un retrato plano', () => {
     const pixels = Uint8ClampedArray.from([12, 22, 32, 255, 202, 240, 212, 255])

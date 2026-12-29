@@ -58,12 +58,13 @@ export function book(game: number, full = false): Book | undefined {
 async function load(game: number) {
   const seq = (loading.get(game) ?? 0) + 1
   loading.set(game, seq)
-  const cast = (source: string) => api.cached(`/partidas/api/${source}/${game}`, 3_600_000).then(r => r.data, () => [])
+  const cast = (source: string) => api.cached(`/partidas/api/${source}/${game}`, 3_600_000).then(r => r.data, () => null)
   const [own, main, extra, hidden] = await Promise.all([api.wiki(game).catch(() => []), cast('get-pjs-cinta'),
     expanded.has(game) ? cast('get-pjs') : [], api.pref('wikiHidden:' + game).catch(() => null)])
   const dismissed: string[] = Array.isArray(hidden) ? hidden : []
   if (loading.get(game) !== seq) return
-  const data = discoveries.get(game)
+  // Sin el reparto no se distingue un PNJ del personaje de un jugador.
+  const found = discoveries.get(game), data = found && !main ? { ...found, terms: found.terms.filter(t => !t.char) } : found
   const compare = look.scene.autoWiki && look.scene.portraits
   const stale = () => loading.get(game) !== seq
   const publish = (pixels?: Pixels) => {
