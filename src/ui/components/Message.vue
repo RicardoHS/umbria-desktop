@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { secretRoll, veil } from '../../core/rolls'
 import type { Msg } from '../../core/types'
 import { look } from '../lib/look'
 import { place, shelf, star } from '../lib/reading'
@@ -20,7 +21,7 @@ const inGame = computed(() => {
   if (n === undefined) return ''
   return p.positions?.partial ? '≥' + (p.position + n).toLocaleString('es') : n.toLocaleString('es')
 })
-const rolls = computed(() => (p.m.tiradas ?? []).map((t: any) => t.fila).filter(Boolean))
+const rolls = computed(() => (p.m.tiradas ?? []).map(veil).filter((t: any) => t.fila).map((t: any) => ({ ...t.fila, secret: secretRoll(t) })))
 const to = computed(() => p.m.destinatarios.filter((d) => d.id !== p.m.emisor.id_personaje))
 const read = computed(() => to.value.filter((d) => d.leido).length)
 const said = (d: Msg['destinatarios'][0]) => `${d.nombre}: ${d.leido ? 'leído' : 'sin leer'}${d.visible === false ? ', no visible para los demás' : ''}`
@@ -49,10 +50,11 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
       </div>
     </template>
     <Prose :html="m.texto" :game="game" />
-    <div v-for="r in rolls" :key="r.id" class="roll" :title="r.objetivo">
-      <b>{{ r.resumen?.total ?? '?' }}</b><span class="grow">{{ r.motivo || 'Tirada' }}<small class="soft">{{ r.nombre }}{{ r.oculta ? ' · oculta' : '' }}</small></span>
+    <template v-for="(r, i) in rolls" :key="r.id ?? i"><div v-if="r.oculta" class="roll veiled"><b><Icon n="lock" /></b><span class="grow">Tirada oculta<small class="soft">{{ r.nombre }}</small></span></div>
+    <div v-else class="roll" :title="r.objetivo">
+      <b>{{ r.resumen?.total ?? '?' }}</b><span class="grow">{{ r.motivo || 'Tirada' }}<small class="soft">{{ r.nombre }}{{ r.secret ? ' · oculta para los jugadores' : '' }}</small></span>
       <span class="dice"><template v-for="(g, i) in r.resumen?.grupos ?? []" :key="i"><span v-for="(d, j) in g.dados" :key="j" class="d" :class="[edge(d), { off: !d.incluido }]" :title="`d${d.caras}`">{{ d.valor }}</span><span v-if="g.modificador" class="soft">{{ g.modificador > 0 ? '+' : '' }}{{ g.modificador }}</span></template></span>
-    </div>
+    </div></template>
     <Prose v-if="m.footnotes" class="note small" :html="m.footnotes" :game="game" />
     <div v-if="m.notas" class="note"><strong>Notas</strong><Prose class="small" :html="m.notas" :game="game" /></div>
     <button v-for="b in m.tableros ?? []" :key="b.id" class="btn" style="margin-top: 10px" @click="openUrl(`/tableros3/mostrar/${b.id}`, b.titulo ?? b.nombre ?? 'Tablero')"><Icon n="map" />{{ b.titulo ?? b.nombre ?? 'Abrir tablero' }}</button>

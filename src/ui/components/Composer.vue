@@ -113,8 +113,10 @@ async function roll() {
       if (polls.value.length) polls.value = (await api.composeInfo(p.scene, serverId.value)).encuestas ?? []
     }
     const r = await api.roll(serverId.value, from.value, formula.value.trim(), reason.value, hidden.value)
-    const t = r.resultados?.[0]?.resultados?.[0]?.tiradas?.[0]
-    rolls.value.push({ total: t?.total ?? '?', dados: t?.dados ?? [], text: `${reason.value || 'Tirada'} (${formula.value})` })
+    const part = r.resultados?.[0]?.resultados?.[0], t = part?.tiradas?.[0]
+    // Una tirada oculta solo la ve dirección, tampoco quien la hace.
+    if ((part?.oculta ?? hidden.value) && !part?.es_director) rolls.value.push({ secret: true, dados: [], text: 'Tirada oculta. El resultado solo lo ve dirección.' })
+    else rolls.value.push({ total: t?.total ?? '?', dados: t?.dados ?? [], text: `${reason.value || 'Tirada'} (${formula.value})` })
   } catch (e: any) { error.value = e.message } finally { sending.value = false }
 }
 const toggle = (id: number) => { to.value = to.value.includes(id) ? to.value.filter((x) => x !== id) : [...to.value, id] }
@@ -162,7 +164,7 @@ defineExpose({ insert, prepare })
       <p v-if="offline && !blocked" class="note" style="margin: 0 0 6px">Sin conexión. Puedes escribir y enviarlo: saldrá solo cuando vuelva.</p>
       <p v-if="conflict" class="note" style="margin: 0 0 6px">El mensaje ha cambiado en la web desde que empezaste este borrador. <button class="btn" @click="html = conflict; conflict = ''">Usar la versión de la web</button> <button class="btn quiet" @click="conflict = ''">Seguir con la mía</button></p>
       <Editor v-if="ready" ref="ed" v-model="html" placeholder="Escribe tu mensaje…" @submit="send" />
-      <div v-for="(r, i) in rolls" :key="i" class="roll tone-dice added"><Icon n="dice" /><b>{{ r.total }}</b><span class="grow">{{ r.text }}</span><span v-for="(d, j) in r.dados" :key="j" class="d">{{ d.resultado }}</span></div>
+      <div v-for="(r, i) in rolls" :key="i" class="roll tone-dice added"><Icon n="dice" /><b v-if="r.secret"><Icon n="lock" /></b><b v-else>{{ r.total }}</b><span class="grow">{{ r.text }}</span><span v-for="(d, j) in r.dados" :key="j" class="d">{{ d.resultado }}</span></div>
       <PollForm v-if="info" ref="poll" v-model="polls" />
       <div class="kit" role="group" aria-label="Añadir al mensaje">
         <button v-for="x in TOOLS" :key="x.k" type="button" class="kt" :class="[`tone-${x.k}`, { on: tool === x.k }]" :title="x.k === 'notes' && hasNotes ? 'Notas · Se enviarán con el mensaje' : x.t" :aria-label="x.t" :aria-expanded="x.k === 'poll' ? undefined : tool === x.k" :disabled="x.k === 'poll' && !info" @click="use(x.k)"><Icon :n="x.i" /><span>{{ x.t }}</span><em v-if="count(x.k)">{{ x.k === 'notes' ? '•' : count(x.k) }}</em></button>

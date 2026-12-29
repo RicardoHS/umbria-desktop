@@ -1,3 +1,4 @@
+import { veilMessage } from './rolls'
 import type { Draft, Hit, Msg, Scene, Sql } from './types'
 import { finished } from './scene-status'
 import { messageQuery, Vocabulary } from './search'
@@ -51,6 +52,14 @@ export class Db {
       this.sql.run(`update scenes set info=json_set(json_remove(info,'$.escena_finalizada'),'$.recheckStatus',1)
         where json_type(info,'$.escena_finalizada')='false' and json_type(info,'$.escena.finalizada') is null`)
       this.setKv('sceneStatusV2', true)
+    })
+    // Pone al día las tiradas ocultas de los mensajes ya guardados.
+    if (!this.kv('hiddenRollsV1')) this.tx(() => {
+      for (const r of this.sql.all<{ id: number; json: string }>(`select id, json from messages where json like '%"oculta":true%'`)) {
+        const json = JSON.stringify(veilMessage(JSON.parse(r.json)))
+        if (json !== r.json) this.sql.run('update messages set json=? where id=?', json, r.id)
+      }
+      this.setKv('hiddenRollsV1', true)
     })
   }
   tx<T>(fn: () => T): T {
@@ -134,6 +143,7 @@ export class Db {
    * `onlyAppended` es false si algún mensaje conocido cambió de sitio: las páginas anteriores pueden estar desfasadas.
    */
   putPage(scene: number, game: number, page: number, meta: any, msgs: Msg[]): { changed: boolean; closureChanged: boolean; permissionsChanged: boolean; onlyAppended: boolean } {
+    msgs = msgs.map(veilMessage)
     const previous = this.pageInfo(scene)
     const before = JSON.parse(previous?.info ?? '{}')
     const closed = finished(meta) ?? finished(before)

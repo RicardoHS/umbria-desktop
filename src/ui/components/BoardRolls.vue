@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { act, api } from '../lib/api'
+import { veil } from '../../core/rolls'
 import { said } from '../lib/board'
 import type { BoardStore } from '../lib/board-store'
 import { abs } from '../lib/sanitize'
@@ -12,7 +13,7 @@ const p = defineProps<{ s: BoardStore; bump: number; active: boolean }>(), s = p
 interface Group { clave: string; tipo: string; numero?: number; n: number; mas?: boolean; list?: any[]; busy?: boolean }
 const groups = ref<Group[]>([]), openKey = ref(''), last = ref(0), error = ref(''), ready = ref(false), rolling = ref(false), own = ref(false)
 const who = useCached<any[]>(() => `/tableros3/personajes/${s.id}`, 600_000), pj = ref(0), formula = ref('1d20'), reason = ref('')
-const merge = (a: any[], b: any[]) => [...new Map([...a, ...b].map((x) => [x.id, x])).values()].sort((x, y) => x.id - y.id)
+const merge = (a: any[], b: any[]) => [...new Map([...a, ...b].map(veil).map((x) => [x.id, x])).values()].sort((x, y) => x.id - y.id)
 const url = (x = '') => `/tableros3/tiradas/${s.id}${x}`
 /** La primera vez trae el turno actual; después, solo lo que haya tras la última. */
 async function load() {
@@ -21,7 +22,7 @@ async function load() {
     const d = await api.fresh(url(last.value ? `?desde=${last.value}` : ''))
     groups.value = d.grupos.map((g: Group) => ({ ...g, ...(({ list, mas }) => ({ list, mas }))(groups.value.find((x) => x.clave === g.clave) ?? { list: undefined, mas: false }) }))
     for (const g of groups.value) {
-      const l = d.tiradas.filter((t: any) => t.grupo === g.clave), current = g.tipo === 'tablero' || g.numero === d.turno_actual
+      const l = d.tiradas.filter((t: any) => t.grupo === g.clave).map(veil), current = g.tipo === 'tablero' || g.numero === d.turno_actual
       if (current && !g.list) { g.list = l; g.mas = d.mas } else if (g.list) g.list = merge(g.list, l)
       if (current && !ready.value) openKey.value = g.clave
     }
@@ -60,7 +61,7 @@ const mine = (l: any[] = []) => (own.value ? l.filter((t) => t.usuario_id === s.
   <section v-for="g in [...groups].reverse()" :key="g.clave">
     <button class="row head" :aria-expanded="openKey === g.clave" @click="toggle(g)"><Icon :n="openKey === g.clave ? 'down' : 'next'" /><strong class="grow">{{ name(g) }}</strong><span class="soft">{{ g.n }}</span></button>
     <template v-if="openKey === g.clave">
-      <div v-for="t in [...mine(g.list)].reverse()" :key="t.id" class="roll"><img class="av s" :src="abs(t.avatar)" alt="" loading="lazy" /><span class="grow"><template v-if="t.oculta">Tirada oculta</template><template v-else><strong>{{ t.nombre }}</strong> <span class="soft">{{ t.motivo }}</span><span class="chips"><span v-for="(d, i) in dice(t)" :key="i" class="d" :title="d.title" :class="{ off: d.off }">{{ d.t }}</span></span><small class="soft">{{ when(t.fecha) }}<template v-if="t.resumen?.texto"> · {{ t.resumen.texto }}</template></small></template></span><b v-if="t.resumen?.total != null" :class="t.resumen.estado">{{ t.resumen.total }}</b></div>
+      <div v-for="t in [...mine(g.list)].reverse()" :key="t.id" class="roll"><img class="av s" :src="abs(t.avatar)" alt="" loading="lazy" /><span class="grow"><template v-if="t.oculta">Tirada oculta</template><template v-else><strong>{{ t.nombre }}</strong> <span class="soft">{{ t.motivo }}</span><span class="chips"><span v-for="(d, i) in dice(t)" :key="i" class="d" :title="d.title" :class="{ off: d.off }">{{ d.t }}</span></span><small class="soft">{{ when(t.fecha) }}<template v-if="t.resumen?.texto"> · {{ t.resumen.texto }}</template></small></template></span><b v-if="!t.oculta && t.resumen?.total != null" :class="t.resumen.estado">{{ t.resumen.total }}</b></div>
       <p v-if="g.busy" class="soft">Cargando…</p><button v-else-if="g.mas" class="btn quiet" @click="more(g)">Ver anteriores</button>
       <p v-if="g.list && !mine(g.list).length" class="hint" style="padding: 6px 8px">Sin tiradas.</p>
     </template>

@@ -1,3 +1,4 @@
+import { secretRoll, veiled } from '../../core/rolls'
 import type { Msg } from '../../core/types'
 import { zip, type ZipFile } from '../../core/zip'
 import { abs, clean } from './sanitize'
@@ -29,7 +30,7 @@ function scene(s: BookScene, o: BookOptions, urls: Set<string>) {
   const msgs = s.msgs.filter((m) => o.secret || !m.gm_only).map((m) => {
     const face = o.faces && m.emisor.url ? abs(m.emisor.url) : ''
     if (face) urls.add(face)
-    const rolls = o.rolls ? (m.tiradas ?? []).map((t: any) => t.fila).filter((r: any) => r && !(r.oculta && !o.secret)).map((r: any) => `<p class="r"><b>${x(String(r.resumen?.total ?? '?'))}</b>${x(`${r.motivo || 'Tirada'}${r.nombre ? `, ${r.nombre}` : ''}`)}</p>`).join('') : ''
+    const rolls = o.rolls ? (m.tiradas ?? []).filter((t: any) => t.fila && !veiled(t) && (o.secret || !secretRoll(t))).map((t: any) => t.fila).map((r: any) => `<p class="r"><b>${x(String(r.resumen?.total ?? '?'))}</b>${x(`${r.motivo || 'Tirada'}${r.nombre ? `, ${r.nombre}` : ''}`)}</p>`).join('') : ''
     return `<div class="m"><div class="w">${face ? `<img src="${x(face)}" alt="" />` : ''}<strong>${x(m.emisor.nombre)}</strong>${o.dates ? `<span>${day.format(m.fecha * 1000)}</span>` : ''}</div><div class="t">${prose(m.texto, o.images, urls)}</div>${rolls}${o.notes && m.notas ? `<div class="n">${prose(m.notas, o.images, urls)}</div>` : ''}</div>`
   })
   return `<section>${s.chapter ? `<p class="act">${x(s.chapter)}</p>` : ''}<h1>${x(s.title)}</h1>${s.date ? `<p class="when">${x(s.date)}</p>` : ''}${s.intro ? `<div class="intro">${prose(s.intro, o.images, urls)}</div>` : ''}${msgs.join('\n') || '<p>Sin mensajes.</p>'}</section>`

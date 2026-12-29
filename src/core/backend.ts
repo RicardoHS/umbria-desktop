@@ -7,6 +7,7 @@ import { parseScenes } from './html'
 import { readMeta, stripMeta, writeMeta, type SceneMeta } from './meta'
 import { Net, SessionEnded } from './net'
 import { awake, due, MOVES, toTurns, type Snoozed, type Turn } from './turns'
+import { veilMessage } from './rolls'
 import { WikiIndex, type Passage } from './wiki-index'
 import { checkEntrySize, cleanEntry, type Entry } from './wiki'
 import { plain } from './html'
@@ -392,7 +393,7 @@ export class Backend {
     if (r.changed) this.emit(`chronology:${d.meta.partida.id}`)
     if (r.closureChanged) this.emit(`scenes:${d.meta.partida.id}`)
     if (r.closureChanged || r.permissionsChanged) this.emit(`sceneStatus:${scene}`, { finished: finished(d.meta), canWrite: flag(d.meta.permissions?.nuevo_mensaje) ?? false })
-    return { ...r, page: p, meta: d.meta, messages: d.messages }
+    return { ...r, page: p, meta: d.meta, messages: d.messages.map(veilMessage) }
   }
   cachedPage(scene: number, page?: number, message?: number): PageData | null {
     if (message) page = this.db.sql.get('select page from messages where id=? and scene=?', message, scene)?.page
