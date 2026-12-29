@@ -19,11 +19,11 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 - Fondos de ficha y vista previa de los datos que cambiarían al pasar un personaje a una versión nueva del modelo.
 - Notas y borradores cifrados, también entre tus equipos.
 
-Estas funciones corresponden a la rama de desarrollo. Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
+Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
 
 ## Descargar
 
-**[Última versión para Windows, macOS y Linux](https://github.com/RicardoHS/umbria-desktop-releases/releases/latest)**
+**[Última versión para Windows, macOS y Linux](https://github.com/RicardoHS/umbria-desktop/releases/latest)**
 
 | Sistema | Archivo |
 |---|---|
@@ -47,6 +47,6 @@ El flujo de GitHub Actions genera instaladores para Windows, Linux y macOS Intel
 ## Más
 
 - [Cómo está hecho](docs/evaluacion.md)
-- [Qué se ha probado y qué queda pendiente](docs/evaluacion.md#pruebas-de-la-rama-de-desarrollo)
+- [Qué se ha probado y qué queda pendiente](docs/evaluacion.md#pruebas-de-la-022)
 - [Resumen para los dueños de la web](docs/para-los-duenos.md)
 - [Llamadas de la API](docs/api-endpoints.md)

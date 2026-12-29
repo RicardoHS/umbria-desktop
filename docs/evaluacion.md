@@ -28,7 +28,7 @@ El editor de modelos de ficha admite fondos y la revisión de cambios antes de m
 Desde cualquier pestaña, el botón de arriba a la derecha abre esa misma página en el navegador.
 Las páginas incrustadas usan la misma sesión y no tienen acceso al equipo.
 
-## Pruebas de la rama de desarrollo
+## Pruebas de la 0.2.2
 
 El 29/12/2026, en Linux, la revisión `f7d1518` superó las 226 pruebas automatizadas, la comprobación de tipos y la compilación. Las comprobaciones con Umbría se hicieron con cuentas y partidas de prueba. Al terminar se borraron todos los datos temporales creados en Umbría para estas comprobaciones.
 
@@ -93,7 +93,7 @@ La web no tiene notificaciones push, así que los avisos necesitan la aplicació
 
 La aplicación empaquetada consulta [las versiones publicadas en este repositorio](https://github.com/RicardoHS/umbria-desktop/releases) a los 30 segundos y cada seis horas. En Ajustes se puede elegir descarga automática, aviso previo o comprobación manual. Tras descargar, la instalación se realiza al salir por completo o al pulsar el botón de reinicio. Si cerrar solo oculta la ventana, se puede salir desde la bandeja.
 
-La 0.2.1 consulta todavía [umbria-desktop-releases](https://github.com/RicardoHS/umbria-desktop-releases/releases), donde se publicó. La versión siguiente se publica también allí para que se actualice sola; después ese repositorio deja de usarse. La versión de desarrollo no comprueba actualizaciones.
+La 0.2.1 consulta todavía [umbria-desktop-releases](https://github.com/RicardoHS/umbria-desktop-releases/releases), donde se publicó. La 0.2.2 está también allí para que se actualice sola; las siguientes solo se publican en este repositorio. La versión de desarrollo no comprueba actualizaciones.
 
 ### Preparar una versión
 
@@ -102,7 +102,6 @@ Las versiones se agrupan: no se sube una etiqueta por cada cambio, porque cada u
 1. Cambiar la versión de `package.json` y probarla con una compilación local (`npm run dist`).
 2. Con el visto bueno, subir una etiqueta `vX.Y.Z` que coincida. El flujo valida tipos, pruebas y paquetes, y comprueba nombres, tamaños y sumas SHA-512 frente a los manifiestos `latest*.yml`.
 3. El flujo deja un **borrador** en este repositorio con su propio permiso, sin secretos. Nadie se actualiza hasta que se revisa y se publica.
-4. Solo en la primera versión posterior a la 0.2.1: con ella publicada, `npm run release:mirror` prepara el borrador en `umbria-desktop-releases`. Hay que publicarlo también, y cambiar el enlace de descarga del README.
 
 ### Plataformas
 
