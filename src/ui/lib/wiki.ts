@@ -1,4 +1,5 @@
 import { enrichEntries } from '../../core/wiki-index'
+import { linkTo, merged, unlinked } from '../../core/wiki-links'
 import type { Pixels } from '../../core/portraits'
 import { look } from './look'
 import { thumbnails } from './portraits'
@@ -30,6 +31,32 @@ export async function hideSuggestions(game: number, id?: string) {
   const hidden = id ? [...new Set([...(books.get(game)?.hidden ?? []), id])] : []
   await api.setPref('wikiHidden:' + game, hidden)
   await load(game)
+}
+export const suggested = (e: Entry) => e.id.startsWith('auto-')
+/** Sale sola, de los mensajes o del reparto: no hay nada guardado todavía. */
+export const auto = (e: Entry) => e.id.startsWith('pj-') || suggested(e)
+// Lo guardado, sin los nombres que se le añaden al vuelo por el retrato.
+const stored = async (e: Entry) => (auto(e) ? undefined : (await api.wiki(e.game)).find(x => x.id === e.id)) ?? e
+const put = (e: Entry) => api.putEntry(auto(e) ? { ...e, id: undefined } : e)
+/** Devuelve la entrada que queda a la vista. */
+export async function associate(how: 'same' | 'related', from: Entry, to: Entry): Promise<string> {
+  const [a, b] = await Promise.all([stored(from), stored(to)])
+  if (how === 'same') {
+    const { id } = await put(merged(b, a))
+    if (!auto(a)) await api.dropEntry(a.id)
+    return id
+  }
+  // Se guardan las sugerencias: la relación no debe perderse si un nombre deja de proponerse.
+  const [x, y] = [suggested(a) ? await put(a) : a, suggested(b) ? await put(b) : b]
+  const [owner, other] = auto(x) && !auto(y) ? [y, x] : [x, y]
+  const { id } = await put({ ...owner, links: [...(owner.links ?? []), linkTo(other)] })
+  return owner === x ? id : x.id
+}
+export async function dissociate(e: Entry, other: Entry, entries: Entry[]) {
+  for (const [a, b] of [[e, other], [other, e]]) {
+    const own = await stored(a), links = unlinked(own, b, entries)
+    if (links.length !== (own.links?.length ?? 0)) await put({ ...own, links })
+  }
 }
 watch(() => look.scene.autoWiki, () => { for (const game of asked) discover(game) })
 watch(() => look.scene.portraits, () => { for (const game of asked) load(game) })

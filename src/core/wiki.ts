@@ -5,7 +5,9 @@ export const KINDS = { pj: 'Protagonistas', pnj: 'PNJ', lugar: 'Lugares', pista:
 export type WikiKind = keyof typeof KINDS
 /** Dónde se menciona: un mensaje concreto, con la frase que se apuntó. */
 export interface Ref { scene: number; msg: number; who?: string; quote?: string }
-export interface Entry { mentions?: number; id: string; game: number; kind: WikiKind; name: string; aliases: string[]; text: string; image?: string; char?: number; refs: Ref[]; solved?: boolean; updated: number }
+/** Relación con otra entrada de la misma partida. */
+export interface Link { id?: string; char?: number; name: string }
+export interface Entry { links?: Link[]; mentions?: number; id: string; game: number; kind: WikiKind; name: string; aliases: string[]; text: string; image?: string; char?: number; refs: Ref[]; solved?: boolean; updated: number }
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** Nadie escribe siempre el nombre completo: vale la primera palabra si es distintiva. */
@@ -89,5 +91,6 @@ export function cleanEntry(e: any): Entry {
     id: s(e.id, 60) || crypto.randomUUID(), game: Number(e.game) || 0, kind: e.kind in KINDS ? e.kind : 'nota', name: s(e.name, 120).trim(), aliases: (Array.isArray(e.aliases) ? e.aliases : []).map((a: unknown) => s(a, 120).trim()).filter(Boolean).slice(0, 20),
     text: s(e.text, 60_000), image: s(e.image, 2000) || undefined, char: Number(e.char) || undefined, solved: !!e.solved || undefined, updated: Number(e.updated) || Date.now(),
     refs: (Array.isArray(e.refs) ? e.refs : []).filter((r: any) => Number(r?.msg)).map((r: any) => ({ scene: Number(r.scene) || 0, msg: Number(r.msg), who: s(r.who, 120) || undefined, quote: s(r.quote, 400) || undefined })).slice(0, 200),
+    links: (Array.isArray(e.links) ? e.links : []).map((l: any) => ({ id: s(l?.id, 60) || undefined, char: Number(l?.char) || undefined, name: s(l?.name, 120).trim() })).filter((l: Link) => l.name).slice(0, 100),
   }
 }

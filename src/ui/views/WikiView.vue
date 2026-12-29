@@ -2,15 +2,17 @@
 import { computed, ref, watch } from 'vue'
 import type { Hit } from '../../core/types'
 import { KINDS, type Entry, type WikiKind } from '../../core/wiki'
+import { related } from '../../core/wiki-links'
 import Cover from '../components/Cover.vue'
 import Face from '../components/Face.vue'
 import Icon from '../components/Icon.vue'
+import WikiLink from '../components/WikiLink.vue'
 import { api } from '../lib/api'
 import { popup, type Items } from '../lib/menu'
 import { attempt, open, state, toast, type Tab } from '../lib/store'
 import { look } from '../lib/look'
 import { rankBy, when } from '../lib/util'
-import { book, hideSuggestions } from '../lib/wiki'
+import { auto, book, dissociate, hideSuggestions, suggested } from '../lib/wiki'
 
 /** Lo que se sabe de una partida: personajes, lugares, pistas… enlazado con los mensajes donde aparece. Vive en este equipo y no se envía a la web. */
 const p = defineProps<{ tab: Tab; active: boolean; compact?: boolean }>()
@@ -33,8 +35,7 @@ watch(one, async (e, _, cleanup) => {
   const results = await Promise.all(names.map(name => api.search({ q: '"' + name.replaceAll('"', ' ') + '"', game: game.value, order: 'new', limit: 40 }).then(r => r.hits, () => [])))
   if (!stale) hits.value = [...new Map(results.flat().map(h => [h.id, h])).values()].sort((a, b) => b.ts - a.ts).slice(0, 40)
 }, { immediate: true })
-const suggested = (e: Entry) => e.id.startsWith('auto-')
-const auto = (e: Entry) => e.id.startsWith('pj-') || suggested(e)
+const linking = ref<Entry | null>(null), links = computed(() => one.value ? related(one.value, entries.value) : [])
 const dismiss = async (e: Entry) => { await attempt(hideSuggestions(game.value, e.id)); at.value = '' }
 // Al cancelar no se guarda una copia vacía ni se pierden sugerencias.
 function edit(e: Entry) {
@@ -48,7 +49,7 @@ function edit(e: Entry) {
 }
 async function drop(e: Entry) { if (sure.value !== e.id) { sure.value = e.id; return } await attempt(api.dropEntry(e.id)); at.value = ''; toast('Entrada borrada.') }
 const goto = (r: { scene: number; msg: number }, bg = false) => open({ kind: 'scene', scene: r.scene, game: game.value, title: 'Escena', message: r.msg }, bg)
-const options = (e: Entry): Items => [{ t: 'Editar', i: 'edit', run: () => edit(e) }, { t: 'Buscar en los mensajes', i: 'search', run: () => open({ kind: 'search', game: game.value, title: `Buscar · ${e.name}`, q: `"${e.name}"` }) }, !auto(e) && { t: 'Borrar…', i: 'trash', danger: true, run: () => { at.value = e.id; sure.value = e.id } }]
+const options = (e: Entry): Items => [{ t: 'Editar', i: 'edit', run: () => edit(e) }, { t: 'Asociar…', i: 'link', run: () => { linking.value = e } }, { t: 'Buscar en los mensajes', i: 'search', run: () => open({ kind: 'search', game: game.value, title: `Buscar · ${e.name}`, q: `"${e.name}"` }) }, !auto(e) && { t: 'Borrar…', i: 'trash', danger: true, run: () => { at.value = e.id; sure.value = e.id } }]
 const marks = (s: string) => s.split(/(\x01[^\x02]*\x02)/).map((t) => ({ hit: t.startsWith('\x01'), t: t.replace(/[\x01\x02]/g, '') }))
 </script>
 <template>
@@ -63,16 +64,26 @@ const marks = (s: string) => s.split(/(\x01[^\x02]*\x02)/).map((t) => ({ hit: t.
         <p v-if="!groups.length" class="empty"><template v-if="q || kind">Nada con ese filtro.</template><template v-else><h2>Una enciclopedia de tu partida</h2>Apunta lugares, pistas o personajes. Desde cualquier mensaje, con el botón derecho, queda enlazado a donde lo leíste.</template></p>
       </div></div>
     <article v-if="one" class="scroll en"><div class="hd"><button class="ico bk" title="Volver a la lista" aria-label="Volver a la lista" @click="at = ''"><Icon n="back" /></button><button :disabled="!one.image" @click="state.image = one.image!"><Cover :image="one.image" :title="one.name" /></button><div class="grow"><h1>{{ one.name }}</h1><p class="soft">{{ KINDS[one.kind] }}{{ one.aliases.length ? ` · ${one.aliases.join(', ')}` : '' }}{{ one.solved ? ' · Resuelta' : '' }}</p></div>
-        <button v-if="compact" class="ico" title="Abrir en pestaña" aria-label="Abrir en pestaña" @click="expand"><Icon n="out" /></button><button class="btn" @click="edit(one)"><Icon n="edit" />Editar</button><button v-if="!auto(one)" class="btn quiet danger" @click="drop(one)">{{ sure === one.id ? 'Pulsa otra vez para borrar' : 'Borrar' }}</button></div>
+        <button v-if="compact" class="ico" title="Abrir en pestaña" aria-label="Abrir en pestaña" @click="expand"><Icon n="out" /></button><button class="btn" @click="edit(one)"><Icon n="edit" />Editar</button><button class="btn" title="Con otro nombre de lo mismo o con algo relacionado" @click="linking = one"><Icon n="link" />Asociar</button><button v-if="!auto(one)" class="btn quiet danger" @click="drop(one)">{{ sure === one.id ? 'Pulsa otra vez para borrar' : 'Borrar' }}</button></div>
       <div v-if="suggested(one)" class="row soft suggestion"><span class="grow">Sugerencia automática{{ one.mentions ? ' · ' + one.mentions + ' mensajes' : '' }}</span><button class="btn quiet" @click="dismiss(one)">Ocultar</button></div>
       <p v-if="one.text" class="prose tx">{{ one.text }}</p><p v-else-if="!suggested(one)" class="hint">Aún no has escrito nada aquí.</p>
+      <template v-if="links.length"><h2>Relacionado con</h2><div class="rels"><span v-for="r in links" :key="r.id" class="rel"><button class="to" @click="at = r.id"><Cover :image="r.image" :title="r.name" /><span><strong>{{ r.name }}</strong><small class="soft">{{ KINDS[r.kind] }}</small></span></button><button class="ico" :title="`Quitar la relación con ${r.name}`" :aria-label="`Quitar la relación con ${r.name}`" @click="attempt(dissociate(one, r, entries))"><Icon n="x" /></button></span></div></template>
       <template v-if="one.refs.length"><h2>Lo que apuntaste</h2><button v-for="r in one.refs" :key="r.msg" class="rf" @click="goto(r, $event.ctrlKey)"><span class="prose small">{{ r.quote ? `«${r.quote}»` : 'Ir al mensaje' }}</span><small class="soft">{{ r.who }}</small></button></template>
       <template v-if="hits.length"><h2>Dónde aparece</h2><button v-for="h in hits" :key="h.id" class="rf hit" @click="goto({ scene: h.scene, msg: h.id }, $event.ctrlKey)"><Face :src="h.face" :name="h.author" /><span><small class="soft">{{ h.author }} en {{ h.sceneTitle }} · {{ when(h.ts) }}</small><span class="prose small"><template v-for="(m, i) in marks(h.snippet)" :key="i"><mark v-if="m.hit">{{ m.t }}</mark><template v-else>{{ m.t }}</template></template></span></span></button></template>
     </article>
+    <WikiLink v-if="linking" :key="linking.id" :from="linking" :entries="entries" @close="linking = null" @done="at = $event; linking = null" />
   </div>
 </template>
 <style scoped>
 .auto-description { margin: 12px 4px }
+.bar .btn { flex: none } .bar .field { min-width: 0 }
+.rels { display: flex; flex-wrap: wrap; gap: 8px }
+.rel { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 4px; min-width: 0; max-width: 100% }
+.rel .to { display: flex; gap: 10px; align-items: center; min-width: 0; padding-right: 6px; text-align: left }
+.rel .to:hover strong { color: var(--accent) }
+.rel .cover { width: 34px; height: 39px; border-radius: 8px; font-size: 13px; flex: none }
+.rel .to span:last-child { min-width: 0 }
+.rel strong, .rel small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .suggestion { margin-top: 12px; padding: 6px 12px; border-radius: 8px; background: var(--tint) }
 .wiki { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0 } .wiki.one { grid-template-columns: minmax(280px, 1fr) minmax(0, 1.7fr) } .ix { display: flex; flex-direction: column; min-height: 0; min-width: 0 } .one .ix { border-right: 1px solid var(--line) } .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px } .one .tiles { grid-template-columns: minmax(0, 1fr) }
 .tile { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 12px; min-width: 0 } .tile:hover { background: var(--hover) } .tile.on { background: var(--tint) } .tile .cover { width: 52px; height: 59px; border-radius: 10px; font-size: 17px } .tile span:last-child { min-width: 0 } .tile strong, .tile small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .solved { opacity: .6 }
