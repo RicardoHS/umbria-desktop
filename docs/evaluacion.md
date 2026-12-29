@@ -30,19 +30,19 @@ Las páginas incrustadas usan la misma sesión y no tienen acceso al equipo.
 
 ## Pruebas de la rama de desarrollo
 
-El 29/12/2026, en Linux, la revisión `f7d1518` superó las 226 pruebas automatizadas, la comprobación de tipos y la compilación. Las comprobaciones con Umbría se hicieron durante el desarrollo con cuentas y partidas de prueba.
+El 29/12/2026, en Linux, la revisión `f7d1518` superó las 226 pruebas automatizadas, la comprobación de tipos y la compilación. Las comprobaciones con Umbría se hicieron con cuentas y partidas de prueba. Al terminar se borraron todos los datos temporales creados en Umbría para estas comprobaciones.
 
-| Función | Comprobado | Pendiente |
+| Función | Verificado en vivo | Sin verificar |
 |---|---|---|
 | Cartas en el tablero | En Electron, dirección colocó, movió y retiró cartas. El jugador recibió los cambios incluso sin participar en el combate. | — |
 | Música del tablero | En Electron, el jugador recibió las órdenes de reproducir, pausar y parar vídeos de YouTube. | Subir y reproducir pistas de audio con una cuenta con carné. |
 | Modelos de ficha | En Electron se probaron los fondos en los temas claro y oscuro, la duplicación del modelo y el inicio y la cancelación de una migración sin personajes. | Migrar un personaje con datos y comprobar los campos resultantes. |
-| Autorol | Se descargaron archivos PDF y EPUB de una historia de prueba y se comprobaron sus cabeceras. | Revisar el contenido y la maquetación en lectores de ambos formatos. |
-| Búsqueda en la web | Se probó la búsqueda de texto de una partida mediante la API de Umbría. | — |
-| Anexos | Se abrió el panel en Electron. Se probaron la exportación, la importación y el enlace público por API. | Completar las tres operaciones desde la interfaz. |
-| Recuperación de contraseña | Se abrió y cerró el formulario en Electron. La web aceptó la solicitud por API. | Confirmar la recepción del correo y completar el cambio de contraseña. |
-| Adjuntos en privados | Se comprobó que aparece el botón para adjuntar. | Enviar y descargar un archivo con una cuenta con carné. |
-| Unión de incidencias | Sin prueba en la web. | Probar la operación con permisos de administración. |
+| Autorol | Se descargó una historia propia sin publicar en PDF y EPUB y se comprobaron las cabeceras de ambos archivos. | Revisar el contenido y la maquetación en lectores de ambos formatos. |
+| Búsqueda en la web | Se buscó texto en una partida desde la interfaz de Electron. En esa consulta el servidor tardó 13 s en responder. | — |
+| Anexos | Se abrió el panel de anexos en Electron. Se probaron la exportación, la importación y el enlace público por API. | Completar las tres operaciones desde la interfaz. |
+| Recuperación de contraseña | Desde la pantalla de acceso se abrió el formulario «He olvidado la contraseña». La web aceptó la solicitud por API. | Confirmar la recepción del correo y completar el cambio de contraseña. |
+| Adjuntos en privados | Se abrió el redactor de mensajes privados y se comprobó que mostraba el botón para adjuntar archivos. | Subir y enviar un adjunto con una cuenta con carné y comprobar la descarga. |
+| Unión de incidencias | — | Unir dos incidencias con permisos de administración. |
 
 En las partidas consultadas, el listado de dirección indicaba que todas las escenas estaban abiertas. El de jugador omitía el estado. En Electron se simuló el cierre y la reapertura con el editor abierto, además de una escena abierta de solo lectura. Queda contrastar una escena cerrada real con ambos perfiles.
 
