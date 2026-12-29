@@ -72,9 +72,16 @@ Las tiradas guardadas como ocultas llevan un candado y no se pueden usar en tabl
 
 - En **Ajustes → Aspecto y navegación** se configuran el historial, los marcadores, las escenas favoritas y fijadas, el progreso de descarga, las búsquedas guardadas, la enciclopedia y los atajos. Las preferencias de aspecto pertenecen al equipo. Los datos personales de lectura se guardan por cuenta.
 - **Continuar** abre la última posición registrada en esa partida. El historial conserva una posición por escena, hasta 200 escenas. Los marcadores personales de la estrella son independientes de la marca de no leído en Umbría.
-- El HTML de las escenas no siempre indica el cierre. Dirección dispone de un listado adicional con el indicador de finalización. También se usa el estado que acompaña a los mensajes. Si falta, se mantiene el último estado explícito o se muestra **Sin confirmar**. Los permisos para escribir y el cierre se tratan por separado.
 - La enciclopedia combina las anotaciones con el reparto visible. Analiza por lotes los mensajes ya descargados, da más peso a lo que se repite en escenas diferentes y deja abrir los mensajes de origen. Puedes ocultar y recuperar sugerencias. Al guardar o asociar una sugerencia, lo que hayas incorporado se conserva aunque deje de aparecer entre las propuestas.
 - Si se activa la comparación de retratos, se da prioridad al identificador de personaje. Para los alias sin identificador se comparan las imágenes conocidas y, en caso de duda, miniaturas de Umbría en el propio equipo. No se envían los mensajes ni los retratos a un servicio de análisis. Las coincidencias ambiguas se mantienen separadas.
+
+### Escenas cerradas
+
+En la versión posterior a la 0.2.3, el candado aparece delante del título de las escenas cerradas. Se ve en las pestañas, la cabecera de la escena, las listas, el inicio, el buscador, la historia de la partida, la selección de escenas para exportar, la enciclopedia y los desplegables de escenas.
+
+El HTML de las escenas no siempre indica el cierre. Dirección dispone de un listado adicional con el indicador de finalización. También se usa el estado que acompaña a los mensajes. Si falta, se mantiene el último estado explícito. Tanto las escenas abiertas como las que figuran **Sin confirmar** aparecen sin candado. El permiso para escribir se comprueba por separado.
+
+La interfaz consulta las escenas cerradas de todas las partidas en la copia local mediante `api.closedScenes()`. Cuando cambia el estado de una escena, el evento `scenes` actualiza los indicadores sin pedir cada título a la web.
 
 ### Buscar y navegar en una escena
 
