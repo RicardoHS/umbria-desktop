@@ -2,11 +2,12 @@ import { reactive } from 'vue'
 import { plain } from '../../core/html'
 import { api } from './api'
 import type { Msg } from '../../core/types'
+import type { SavedRoll } from './saved-dice'
 
 export type Place = { scene: number; game: number; message: number; title: string; author: string; at: number; excerpt?: string; fraction?: number }
 export type Filter = { name: string; q: string; game: number; scene: number; author: string; from: string; to: string; order: 'rank' | 'new' | 'old' }
-type Shelf = { recent: Place[]; stars: Place[]; favorites: number[]; pinned: number[]; filters: Filter[] }
-export const shelf = reactive<Shelf>({ recent: [], stars: [], favorites: [], pinned: [], filters: [] })
+type Shelf = { recent: Place[]; stars: Place[]; favorites: number[]; pinned: number[]; filters: Filter[]; dice: SavedRoll[] }
+export const shelf = reactive<Shelf>({ recent: [], stars: [], favorites: [], pinned: [], filters: [], dice: [] })
 
 export async function loadShelf() {
   await Promise.all((Object.keys(shelf) as (keyof Shelf)[]).map(async k => {

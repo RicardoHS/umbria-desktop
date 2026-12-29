@@ -3,14 +3,18 @@ import { computed, ref, watch } from 'vue'
 import { act } from '../lib/api'
 import { formula as write, MODS, parse, PRESETS, problem, sample, served, type Mod, type Sample, type Term } from '../lib/play-dice'
 import { abs } from '../lib/sanitize'
+import type { SavedRoll } from '../lib/saved-dice'
 import Icon from './Icon.vue'
+import SavedRolls from './SavedRolls.vue'
 
 /** Constructor de tiradas. `v-model` no hace falta: emite `use` con la fórmula y el motivo cuando se acepta. */
-const p = withDefaults(defineProps<{ formula?: string; motivo?: string; action?: string; busy?: boolean; cards?: boolean }>(), { formula: '1d20', motivo: '', action: 'Tirar', cards: true })
-const emit = defineEmits<{ use: [{ formula: string; motivo: string }]; change: [{ formula: string; motivo: string }] }>()
+const p = withDefaults(defineProps<{ game: number; formula?: string; motivo?: string; action?: string; busy?: boolean; cards?: boolean }>(), { formula: '1d20', motivo: '', action: 'Tirar', cards: true })
+const hidden = defineModel<boolean>('hidden')
+const emit = defineEmits<{ use: [{ formula: string; motivo: string; hidden: boolean }]; change: [{ formula: string; motivo: string }] }>()
 const r = ref(parse(p.formula)), motivo = ref(p.motivo), ops = ref(false), show = ref<Sample | null>(null), real = ref<any[] | null>(null), error = ref(''), trying = ref(false)
 const out = computed(() => write(r.value)), bad = computed(() => problem(r.value))
 watch(() => p.formula, (v) => { if (v !== undefined && v !== out.value) r.value = parse(v) })
+watch(() => p.motivo, (v) => { motivo.value = v })
 watch([out, motivo], () => { show.value = null; real.value = null; error.value = ''; emit('change', { formula: out.value, motivo: motivo.value }) })
 function die(f: number) {
   const same = r.value.terms.find((t) => t.kind === 'die' && t.faces === String(f) && t.op !== '-') as any
@@ -33,10 +37,15 @@ async function check() {
   try { real.value = (await act('play.tryRoll', out.value))?.resultados ?? []; show.value = null } catch (e: any) { error.value = e.message } finally { trying.value = false }
 }
 const rolled = computed(() => (real.value ?? []).flatMap((x: any) => x.resultados ?? [x]).flatMap((x: any) => x.tiradas ?? []).map(served))
-const use = () => { if (!bad.value) emit('use', { formula: out.value, motivo: motivo.value.trim() }) }
+const use = () => { if (!bad.value) emit('use', { formula: out.value, motivo: motivo.value.trim(), hidden: !!hidden.value }) }
+const load = (x: SavedRoll) => { r.value = parse(x.formula); motivo.value = x.motivo || x.name }
+/** Prepararla puede marcar «Oculta», nunca quitarla: nadie debe enseñar sin querer lo que iba a tirar en secreto. */
+const pick = (x: SavedRoll) => { load(x); if (x.hidden) hidden.value = true }
+const quick = (x: SavedRoll) => { load(x); emit('use', { formula: x.formula, motivo: motivo.value, hidden: x.hidden || !!hidden.value }) }
 </script>
 <template>
   <form class="dice" aria-label="Preparar una tirada" @submit.prevent="use">
+    <SavedRolls :game="game" :formula="out" :motivo="motivo" :hidden="hidden" :busy="busy" :bad="!!bad" @pick="pick" @roll="quick" />
     <div class="chips" role="group" aria-label="Añadir dados">
       <button v-for="[f, d] in SHAPES" :key="f" type="button" class="dado" :title="`Añadir un dado de ${f}`" :aria-label="`Añadir un dado de ${f}`" @click="die(f)"><svg viewBox="0 0 40 40" aria-hidden="true"><path :d="d" /></svg><span :class="`f${f}`">{{ f }}</span></button>
       <button type="button" class="btn d" title="Un dado con las caras que quieras" @click="custom"><Icon n="edit" />Especial</button><button v-if="cards" type="button" class="btn d" title="Sacar cartas de la baraja" @click="card"><Icon n="cards" />Carta</button>

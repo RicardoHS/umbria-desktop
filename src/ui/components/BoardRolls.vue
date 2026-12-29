@@ -3,11 +3,14 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { act, api } from '../lib/api'
 import { veil } from '../../core/rolls'
 import { said } from '../lib/board'
+import { parse, problem } from '../lib/play-dice'
+import type { SavedRoll } from '../lib/saved-dice'
 import type { BoardStore } from '../lib/board-store'
 import { abs } from '../lib/sanitize'
 import { useCached } from '../lib/store'
 import { when } from '../lib/util'
 import Icon from './Icon.vue'
+import SavedRolls from './SavedRolls.vue'
 
 const p = defineProps<{ s: BoardStore; bump: number; active: boolean }>(), s = p.s
 interface Group { clave: string; tipo: string; numero?: number; n: number; mas?: boolean; list?: any[]; busy?: boolean }
@@ -34,7 +37,8 @@ async function more(g: Group) {
   try { const d = await api.fresh(url(`/grupo?clave=${g.clave}${g.list?.length ? `&antes=${g.list[0].id}` : ''}`)); g.list = merge(d.tiradas, g.list ?? []); g.mas = !!d.mas } catch (e: any) { error.value = e.message } finally { g.busy = false }
 }
 const toggle = (g: Group) => { openKey.value = openKey.value === g.clave ? '' : g.clave; if (openKey.value && !g.list) more(g) }
-const valid = computed(() => /^[\w\s+\-*/()!<>=.,]{1,80}$/.test(formula.value) && /\d/.test(formula.value))
+const valid = computed(() => formula.value.length <= 250 && /\d|carta/i.test(formula.value) && !problem(parse(formula.value)))
+const pick = (x: SavedRoll) => { formula.value = x.formula; reason.value = x.motivo || x.name }
 async function roll() {
   if (!valid.value || !pj.value || rolling.value) return
   rolling.value = true; error.value = ''
@@ -52,6 +56,7 @@ const mine = (l: any[] = []) => (own.value ? l.filter((t) => t.usuario_id === s.
 </script>
 <template>
   <form v-if="who.data.value?.length" class="box" @submit.prevent="roll">
+    <SavedRolls :game="s.board.value?.partida_id ?? 0" :formula="formula.trim()" :motivo="reason" open :busy="rolling || !pj" :bad="!valid" @pick="pick" @roll="(x) => { pick(x); roll() }" />
     <div class="row"><select v-model="pj" class="field grow" aria-label="Personaje que tira"><option v-for="c in who.data.value" :key="c.id" :value="c.id">{{ c.nombre }}</option></select><input v-model="formula" class="field" style="width: 96px" aria-label="Dados" placeholder="2d6+3" /></div>
     <div class="row"><input v-model="reason" class="field grow" maxlength="120" aria-label="Motivo" placeholder="Motivo (opcional)" /><button class="btn main" :disabled="!valid || rolling"><Icon n="dice" />Tirar</button></div>
   </form>

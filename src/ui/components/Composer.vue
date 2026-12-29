@@ -101,7 +101,7 @@ async function send() {
   try { const id = await api.send(args(false)); dirty = false; ready.value = false; toast(p.msg ? 'Mensaje actualizado.' : 'Mensaje enviado.'); emit('sent', id); emit('close') } catch (e: any) { error.value = e.message; cut.value = e.status === undefined } finally { sending.value = false }
 }
 /** Como en la web, tirar guarda antes el mensaje para que la tirada quede unida a él y no se pueda repetir en secreto. */
-async function roll() {
+async function roll(secret = hidden.value) {
   if (blocked.value || sending.value) return
   sending.value = true; error.value = ''
   try {
@@ -112,10 +112,10 @@ async function roll() {
       // Las encuestas nuevas ya tienen número: sin él se crearían otra vez al enviar.
       if (polls.value.length) polls.value = (await api.composeInfo(p.scene, serverId.value)).encuestas ?? []
     }
-    const r = await api.roll(serverId.value, from.value, formula.value.trim(), reason.value, hidden.value)
+    const r = await api.roll(serverId.value, from.value, formula.value.trim(), reason.value, secret)
     const part = r.resultados?.[0]?.resultados?.[0], t = part?.tiradas?.[0]
     // Una tirada oculta solo la ve dirección, tampoco quien la hace.
-    if ((part?.oculta ?? hidden.value) && !part?.es_director) rolls.value.push({ secret: true, dados: [], text: 'Tirada oculta. El resultado solo lo ve dirección.' })
+    if ((part?.oculta ?? secret) && !part?.es_director) rolls.value.push({ secret: true, dados: [], text: 'Tirada oculta. El resultado solo lo ve dirección.' })
     else rolls.value.push({ total: t?.total ?? '?', dados: t?.dados ?? [], text: `${reason.value || 'Tirada'} (${formula.value})` })
   } catch (e: any) { error.value = e.message } finally { sending.value = false }
 }
@@ -172,7 +172,7 @@ defineExpose({ insert, prepare })
       <section v-if="head" class="panel" :class="`tone-${tool}`" :aria-label="head[1]">
         <header><Icon :n="head[0]" /><strong>{{ head[1] }}</strong><span class="grow cut soft">{{ head[2] }}</span><button type="button" class="ico" title="Cerrar" :aria-label="`Cerrar ${head[1].toLowerCase()}`" @click="tool = ''"><Icon n="x" /></button></header>
         <div class="body">
-          <DiceBuilder v-if="tool === 'dice'" :formula="formula" :motivo="reason" :busy="sending || !info || blocked" @use="(x) => { formula = x.formula; reason = x.motivo; roll() }"><label class="c"><input v-model="hidden" type="checkbox" />Oculta</label></DiceBuilder>
+          <DiceBuilder v-if="tool === 'dice'" v-model:hidden="hidden" :game="game" :formula="formula" :motivo="reason" :busy="sending || !info || blocked" @use="(x) => { formula = x.formula; reason = x.motivo; roll(x.hidden) }"><label class="c"><input v-model="hidden" type="checkbox" />Oculta</label></DiceBuilder>
           <Editor v-else-if="tool === 'notes'" ref="edNotes" v-model="notes" compact placeholder="Notas fuera del relato" label="Notas" @submit="send" />
           <MusicLibrary v-else-if="tool === 'music'" :game="game" pick @insert="insert" />
           <SendLater v-else-if="tool === 'later' && !blocked" @pick="enqueue" @close="tool = ''" />
