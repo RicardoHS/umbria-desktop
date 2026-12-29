@@ -21,7 +21,7 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 
 Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
 
-## En desarrollo para la 0.2.3
+## Novedades de la 0.2.3
 
 En una [escena abierta](docs/evaluacion.md#buscar-y-navegar-en-una-escena), **Ctrl+F** (⌘F en Mac) busca en los mensajes guardados. Puedes cambiarlo en **Atajos**. El mensaje que lees mantiene su posición mientras cargan imágenes y mensajes anteriores. La barra flotante de escritura se aparta al subir y vuelve al bajar. Pasa el puntero por el número de un mensaje en la escena para ver su posición en la partida.
 

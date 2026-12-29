@@ -50,7 +50,7 @@ Cuando un jugador puede ver el tablero pero el combate no le devuelve el turno, 
 
 ## Editor de mensajes
 
-En la 0.2.3 en desarrollo, la barra superior reúne los formatos de texto. Debajo del mensaje están **Dados**, **Notas**, **Música**, **Encuesta** e **Historial**. El botón junto a **Enviar** permite programar el envío.
+La barra superior reúne los formatos de texto. Debajo del mensaje están **Dados**, **Notas**, **Música**, **Encuesta** e **Historial**. El botón junto a **Enviar** permite programar el envío.
 
 **Las notas del mensaje se envían a sus destinatarios aunque cierres el panel o cambies de herramienta.** Aparecen en un bloque aparte, fuera del relato. Un punto junto a **Notas** indica que hay contenido. Para quitarlo, vuelve a abrir el panel y borra su contenido antes de enviar o programar el mensaje. Para apuntes personales, usa las notas privadas de la partida en el panel derecho.
 
@@ -58,7 +58,7 @@ Los iconos nuevos del editor proceden de [Lucide](https://lucide.dev/license) (I
 
 ## Tiradas guardadas
 
-En la 0.2.3 en desarrollo puedes guardar una fórmula con su motivo y reutilizarla sin volver a escribirla.
+Puedes guardar una fórmula con su motivo y reutilizarla sin volver a escribirla.
 
 1. Abre **Dados** en el editor de mensajes o **Tiradas** en el tablero. Prepara la fórmula, por ejemplo `1d20+5`.
 2. Pulsa **Guardar tirada** y ponle un nombre, como «Sigilo».
@@ -78,7 +78,7 @@ Las tiradas guardadas como ocultas llevan un candado y no se pueden usar en tabl
 
 ### Buscar y navegar en una escena
 
-En la 0.2.3 en desarrollo, pulsa **Ctrl+F** (⌘F en Mac) para buscar en la escena abierta. La búsqueda incluye los mensajes de otras páginas guardadas en el equipo e ignora las mayúsculas y las tildes. Si faltan mensajes, el buscador indica cuántos y ofrece **Descargar la partida**.
+Pulsa **Ctrl+F** (⌘F en Mac) para buscar en la escena abierta. La búsqueda incluye los mensajes de otras páginas guardadas en el equipo e ignora las mayúsculas y las tildes. Si faltan mensajes, el buscador indica cuántos y ofrece **Descargar la partida**.
 
 - **Intro** o **↓** avanza al siguiente mensaje que contiene el texto. **Mayús+Intro** o **↑** retrocede. **Esc** cierra el buscador.
 - Para cambiar el atajo, ve a **Ajustes → Aspecto y navegación → Atajos → Buscar en la escena abierta**. Si ya habías asignado Ctrl+F a otra acción, se conserva tu elección.
