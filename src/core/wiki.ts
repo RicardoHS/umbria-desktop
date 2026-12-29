@@ -68,14 +68,15 @@ export function mergeCharacters(game: number, own: Entry[], sources: any[], port
 }
 
 export interface Matcher { re: RegExp; of(word: string): string | undefined }
-/** Reconoce en un texto los nombres de la enciclopedia, sin distinguir tildes ni mayúsculas y por palabras enteras. Gana el nombre más largo. */
+/** Reconoce en un texto los nombres de la enciclopedia, sin distinguir tildes ni mayúsculas y por palabras enteras. Gana el nombre más largo.
+ * Lo apuntado y los nombres del reparto mandan sobre lo que solo se propone (sugerencias y nombres abreviados). Entre iguales, un nombre repetido no señala a nadie. */
 export function matcher(entries: Pick<Entry, 'id' | 'name' | 'aliases'>[]): Matcher | null {
-  const by = new Map<string, string>(), ambiguous = new Set<string>()
+  const by = new Map<string, string>(), rank = new Map<string, number>(), ambiguous = new Set<string>()
   for (const e of entries) for (const n of [e.name, ...e.aliases]) {
-    const k = fold(n.trim())
-    if (k.length < 3) continue
-    if (by.has(k) && by.get(k) !== e.id) ambiguous.add(k)
-    else by.set(k, e.id)
+    const k = fold(n.trim()).replace(/\s+/g, ' '), r = e.id.startsWith('auto-') || (e.id.startsWith('pj-') && n !== e.name) ? 1 : 2, was = rank.get(k) ?? 0
+    if (k.length < 3 || r < was) continue
+    if (r > was) { by.set(k, e.id); rank.set(k, r); ambiguous.delete(k) }
+    else if (by.get(k) !== e.id) ambiguous.add(k)
   }
   for (const k of ambiguous) by.delete(k)
   if (!by.size) return null

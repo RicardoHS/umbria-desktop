@@ -67,6 +67,16 @@ describe('enciclopedia', () => {
     expect(found).toEqual(['a', 'b', 'a', 'c'])
     expect(matcher([])).toBeNull()
   })
+  it('un sinónimo apuntado manda sobre las sugerencias y los nombres abreviados, pero no sobre otro personaje', () => {
+    const e = (id: string, name: string, ...aliases: string[]) => ({ id, name, aliases })
+    const mine = e('1', 'Aldara', 'el  Vigía', 'Mauro')
+    for (const l of [[mine, e('auto-vigia', 'El Vigía'), e('pj-2', 'Mauro Vega', 'Mauro')], [e('pj-2', 'Mauro Vega', 'Mauro'), e('auto-vigia', 'El Vigía'), mine]]) {
+      const m = matcher(l)!
+      expect(['El Vigía', 'mauro', 'Mauro Vega', 'aldara'].map(m.of)).toEqual(['1', '1', 'pj-2', '1'])
+    }
+    expect(matcher([mine, e('pj-3', 'Mauro')])!.of('Mauro')).toBeUndefined()
+    expect(matcher([e('auto-a', 'Faro'), e('auto-b', 'Faro')])).toBeNull()
+  })
   it('limpia lo que llega de fuera', () => {
     const x = cleanEntry({ name: ' N ', kind: 'raro', aliases: [1, ' x ', ''], refs: [{ msg: '4', scene: 2 }, {}], game: '3' })
     expect(x).toMatchObject({ name: 'N', kind: 'nota', aliases: ['x'], game: 3, refs: [{ msg: 4, scene: 2 }] })

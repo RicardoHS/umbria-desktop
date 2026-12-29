@@ -1,5 +1,6 @@
 import { enrichEntries } from '../../core/wiki-index'
 import { linkTo, merged, unlinked } from '../../core/wiki-links'
+import { flatten } from '../../core/find'
 import { fold } from '../../core/search'
 import type { Pixels } from '../../core/portraits'
 import { look } from './look'
@@ -131,7 +132,7 @@ async function load(game: number) {
   }
 }
 
-/** Señala los nombres conocidos dentro de un texto ya limpio. Una vez por entrada y mensaje, para no llenarlo de marcas. */
+/** Señala los nombres conocidos dentro de un texto ya limpio. La primera vez que sale cada nombre en el mensaje, para no llenarlo de marcas. Un sinónimo cuenta aparte. */
 export function mark(html: string, b: Book): string {
   if (!b.match) return html
   const box = document.createElement('template')
@@ -141,9 +142,9 @@ export function mark(html: string, b: Book): string {
   for (const n of nodes) {
     let at = 0; const out = document.createDocumentFragment()
     for (const m of n.data.matchAll(b.match.re)) {
-      const id = b.match.of(m[0])
-      if (!id || seen.has(id)) continue
-      seen.add(id)
+      const id = b.match.of(m[0]), name = flatten(m[0])
+      if (!id || seen.has(name)) continue
+      seen.add(name)
       out.append(n.data.slice(at, m.index), Object.assign(document.createElement('span'), { className: 'wk', textContent: m[0] }))
       ;(out.lastChild as HTMLElement).dataset.wk = id
       at = m.index + m[0].length
