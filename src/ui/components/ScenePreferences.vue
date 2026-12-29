@@ -50,11 +50,11 @@ const options = [
   ['autoLoad', 'Cargar páginas al desplazarme', 'Si lo desactivas, podrás pedir las páginas con los botones del hilo.'],
   ['dates', 'Separar los mensajes por día', ''],
   ['postNumber', 'Número del mensaje en la escena', ''],
-  ['gameNumber', 'Número del mensaje en la partida', 'Se ordenan por fecha. Con una copia incompleta, ≥ indica el mínimo conocido.'],
+  ['gameNumber', 'Número del mensaje en la partida', 'Sale al pasar el ratón por el número de la escena. Con una copia incompleta, ≥ indica el mínimo conocido.'],
   ['readers', 'Retratos de los destinatarios', ''],
   ['widthGrip', 'Arrastrar el margen para cambiar el ancho', ''],
 ] as const
-const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.startsWith('map') ? scene.minimap === 'off' : key === 'hold' && !scene.navigation
+const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.startsWith('map') ? scene.minimap === 'off' : key === 'gameNumber' ? !scene.postNumber : key === 'hold' && !scene.navigation
 </script>
 <template>
   <section class="scene-settings" aria-label="Aspecto y navegación">
@@ -74,7 +74,7 @@ const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.st
         <div v-if="scene.dates" class="divider">14 de octubre</div>
         <div class="sample-message" :class="{ grip: scene.widthGrip }">
           <div class="actor">EL</div>
-          <div><strong>Elia</strong> <small v-if="scene.postNumber" class="soft">#32</small> <small v-if="scene.gameNumber" class="soft">Partida 217</small><span v-if="scene.readers" class="heads"><b>R</b><b>A</b></span>
+          <div><strong>Elia</strong> <small v-if="scene.postNumber" class="soft">#32</small><span v-if="scene.readers" class="heads"><b>R</b><b>A</b></span>
             <p :style="{ lineHeight: scene.lineHeight }">Al cruzar el puente, la luz del faro se apagó. Alguien nos esperaba en la orilla.</p></div>
         </div>
         <div v-if="scene.navigation" class="sample-nav">Mensaje 32 / 96<span /><Icon n="mark" /><Icon n="down" /></div>

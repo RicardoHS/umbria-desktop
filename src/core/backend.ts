@@ -1,6 +1,6 @@
 import { AREA_GET, AREAS } from './actions'
 import { isQuiet } from './alerts'
-import { Db, type SearchQuery } from './db'
+import { Db, type EntryQuery, type SearchQuery } from './db'
 import { flag, finished } from './scene-status'
 import { errorText, musicError, sharedTracks } from './music'
 import { parseScenes } from './html'
@@ -725,6 +725,8 @@ export class Backend {
 
   // ---------- local ----------
   search(q: SearchQuery) { return this.db.search(q) }
+  findInScene(scene: number, q: string) { return this.db.findInScene(scene, q) }
+  entryMessages(q: EntryQuery) { return this.db.entryMessages(q) }
   sharedMusic(game: number) {
     return sharedTracks(this.db.sql.all(`select id msg, scene, json_extract(json, '$.texto') body from messages
       where game=? and instr(json, 'data-pista')>0 order by ts desc,id desc`, game))
@@ -881,6 +883,6 @@ export const EXPOSED = [
   'cachedPage', 'openPage', 'locate', 'markUnread', 'indexGame', 'indexStatus', 'composeInfo', 'send', 'deleteMessage', 'transfer', 'roll', 'setField', 'sendPm', 'replyPm', 'readPm',
   'forumReply', 'forumTopic', 'forumReact', 'forumFollow', 'forumRead', 'createGame', 'setNotifications', 'upload', 'search', 'sharedMusic', 'gamePositions', 'authors', 'allScenes',
   'localScenes', 'drafts', 'draft', 'putDraft', 'dropDraft', 'draftVersions', 'pref', 'setPref', 'stats', 'clearCache', 'sceneText',
-  'outbox', 'queue', 'unqueue', 'requeue', 'turns', 'snooze', 'refreshTurns', 'wiki', 'wikiSuggestions', 'putEntry', 'dropEntry', 'recent', 'gameOverview', 'stored',
+  'outbox', 'queue', 'unqueue', 'requeue', 'turns', 'snooze', 'refreshTurns', 'wiki', 'wikiSuggestions', 'putEntry', 'dropEntry', 'entryMessages', 'findInScene', 'recent', 'gameOverview', 'stored',
 ] as const satisfies readonly (keyof Backend)[]
 export type Exposed = (typeof EXPOSED)[number]

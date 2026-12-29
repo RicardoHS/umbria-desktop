@@ -3,7 +3,8 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { Scene } from '../../core/types'
 import { api, on } from '../lib/api'
 import { drop as popdown } from '../lib/menu'
-import { gameMenu, sceneMenu } from '../lib/menus'
+import { gameMenu, sceneMenu, wikiItems } from '../lib/menus'
+import { canBeside, showEntry } from '../lib/wiki'
 import { attempt, front, game, open, state, tab, toast, unread } from '../lib/store'
 import { arrange, byStatus, type Order } from '../lib/timeline'
 import { useIndexing } from '../lib/indexing'
@@ -74,7 +75,7 @@ async function drop(target: Scene) {
         <div class="row" style="margin: 10px 0 8px; gap: 2px">
           <button class="ico" title="Chat de la partida" aria-label="Chat de la partida" @click="open({ kind: 'chat', game: state.game, title: `Chat · ${title}` })"><Icon n="chat" /></button>
           <button class="ico" title="Tableros" aria-label="Tableros" @click="open({ kind: 'game', game: state.game, title, q: 'boards' })"><Icon n="map" /></button>
-          <button class="ico" title="Enciclopedia" aria-label="Enciclopedia" @click="open({ kind: 'wiki', game: state.game, title: `Enciclopedia · ${title}` })"><Icon n="wiki" /></button>
+          <button v-menu="() => wikiItems(state.game)" class="ico" :title="canBeside(state.game) ? 'Enciclopedia, al lado de la escena' : 'Enciclopedia'" aria-label="Enciclopedia" @click="showEntry(state.game, undefined, $event.ctrlKey || $event.metaKey ? 'tab' : 'auto')" @auxclick.middle="showEntry(state.game, undefined, 'tab', true)"><Icon n="wiki" /></button>
           <button class="ico" title="Buscar en la partida" aria-label="Buscar en la partida" @click="open({ kind: 'search', game: state.game, title: `Buscar · ${title}` })"><Icon n="search" /></button>
           <span class="grow" />
           <button v-if="gm" class="ico" title="Nueva escena" aria-label="Nueva escena" @click="state.sceneForm = { game: state.game, id: 0 }"><Icon n="plus" /></button>

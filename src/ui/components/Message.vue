@@ -21,6 +21,7 @@ const inGame = computed(() => {
   if (n === undefined) return ''
   return p.positions?.partial ? '≥' + (p.position + n).toLocaleString('es') : n.toLocaleString('es')
 })
+const number = computed(() => `Mensaje ${p.position.toLocaleString('es')} de la escena` + (look.scene.gameNumber && inGame.value ? `\nMensaje ${inGame.value} de la partida${p.positions?.partial ? ' (mínimo conocido: faltan mensajes por descargar)' : ''}` : ''))
 const rolls = computed(() => (p.m.tiradas ?? []).map(veil).filter((t: any) => t.fila).map((t: any) => ({ ...t.fila, secret: secretRoll(t) })))
 const to = computed(() => p.m.destinatarios.filter((d) => d.id !== p.m.emisor.id_personaje))
 const read = computed(() => to.value.filter((d) => d.leido).length)
@@ -32,10 +33,7 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
   <Post :id="`m${m.id}`" :src="m.emisor.url" :name="m.emisor.nombre" :role="m.emisor.rol" :at="m.fecha * 1000" :link="!!m.emisor.id_personaje" :class="{ sel: selected, hit, gm: m.gm_only, picking: selecting }" @face="emit('sheet', m.emisor.id_personaje!)" @click="selecting && emit('select', $event)" @contextmenu="popup($event, options())">
     <template #number>
       <button v-if="look.scene.bookmarks" class="ico bookmark" :class="{ starred }" :aria-pressed="starred" :title="starLabel" :aria-label="starLabel" @click.stop="attempt(star(place(scene, game, title, m)))"><Icon n="star" /></button>
-      <span class="post-index" v-if="look.scene.postNumber || (look.scene.gameNumber && inGame)">
-        <span v-if="look.scene.postNumber" :aria-label="`Mensaje ${position} de la escena`" title="Posición en la escena">#{{ position.toLocaleString('es') }}</span>
-        <small v-if="look.scene.gameNumber && inGame" :title="positions?.partial ? 'Mínimo conocido. Descarga la partida para ver la posición completa.' : 'Posición por fecha entre los mensajes visibles de la partida'">Partida {{ inGame }}</small>
-      </span>
+      <span v-if="look.scene.postNumber" class="post-index" :title="number">#{{ position.toLocaleString('es') }}</span>
     </template>
     <template #acts>
       <button v-if="canQuote" class="ico" title="Citar en mi mensaje" aria-label="Citar en mi mensaje" @click="emit('quote')"><Icon n="quote" /></button>
@@ -66,5 +64,4 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
 .bookmark.starred { color: var(--accent) }
 .bookmark.starred svg { fill: currentColor }
 .post-index { display: inline-flex; align-items: baseline; gap: 7px; margin-inline-start: 9px; color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13px; font-weight: 550 }
-.post-index small { font-size: 11px; font-weight: 400 }
 </style>

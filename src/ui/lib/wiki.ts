@@ -1,5 +1,6 @@
 import { enrichEntries } from '../../core/wiki-index'
 import { linkTo, merged, unlinked } from '../../core/wiki-links'
+import { fold } from '../../core/search'
 import type { Pixels } from '../../core/portraits'
 import { look } from './look'
 import { thumbnails } from './portraits'
@@ -7,6 +8,7 @@ import { debounce } from './util'
 import { reactive, shallowReactive, watch } from 'vue'
 import { mergeCharacters, matcher, type Entry, type Matcher } from '../../core/wiki'
 import { api, on } from './api'
+import { attempt, open, state, tab } from './store'
 
 export interface Book { hidden: string[]; entries: Entry[]; match: Matcher | null }
 const books = shallowReactive(new Map<number, Book>()), asked = new Set<number>()
@@ -51,6 +53,28 @@ export async function associate(how: 'same' | 'related', from: Entry, to: Entry)
   const [owner, other] = auto(x) && !auto(y) ? [y, x] : [x, y]
   const { id } = await put({ ...owner, links: [...(owner.links ?? []), linkTo(other)] })
   return owner === x ? id : x.id
+}
+/** Suma a una entrada lo que se acaba de apuntar, y su nombre como otro nombre. */
+export async function addTo(to: Entry, extra: Entry) { return put(merged(await stored(to), { ...extra, char: undefined, image: undefined })) }
+
+/** Secciones plegadas de la ficha de una entrada. */
+export const folds = reactive({ by: false, about: false })
+api.pref('wikiFolds').then((v) => { if (v) Object.assign(folds, v) }).catch(() => {})
+export const setFold = (k: keyof typeof folds, v: boolean) => { folds[k] = v; attempt(api.setPref('wikiFolds', { ...folds })) }
+
+/** La entrada de quien firma un mensaje. */
+export const entryOf = (game: number, char: number | undefined, name: string) => {
+  const l = book(game)?.entries ?? [], same = (n: string) => fold(n.trim()) === fold(name.trim())
+  return (char && l.find((e) => e.char === char)) || l.find((e) => (e.kind === 'pj' || e.kind === 'pnj') && (!char || !e.char) && [e.name, ...e.aliases].some(same)) || undefined
+}
+/** Petición de ver una entrada en el panel derecho de una escena. */
+export const beside = reactive({ tab: '', id: '', turn: 0 })
+export const canBeside = (game: number) => tab.value?.kind === 'scene' && tab.value.game === game
+/** Leyendo una escena se abre al lado, sin dejar de leer. Fuera de ella, en una pestaña. */
+export function showEntry(game: number, e?: Pick<Entry, 'id' | 'name'>, where: 'auto' | 'tab' = 'auto', background = false) {
+  if (where === 'auto' && !background && canBeside(game)) return void Object.assign(beside, { tab: tab.value!.id, id: e?.id ?? '', turn: beside.turn + 1 })
+  const title = state.games.find((g) => g.id === game)?.title ?? ''
+  open(e ? { kind: 'wiki', game, ref: e.id, q: e.id, title: e.name } : { kind: 'wiki', game, title: `Enciclopedia · ${title}` }, background)
 }
 export async function dissociate(e: Entry, other: Entry, entries: Entry[]) {
   for (const [a, b] of [[e, other], [other, e]]) {

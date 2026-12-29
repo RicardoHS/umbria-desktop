@@ -89,6 +89,15 @@ function key(e: KeyboardEvent) {
       case 'palette': state.palette = e.shiftKey || !state.palette; return
       case 'search': open({ kind: 'search', title: 'Buscar' }); return
       case 'compose': dispatchEvent(new Event('compose')); return
+      case 'find': {
+        if (document.querySelector('.veil, dialog[open]')) return
+        if (tab.value?.kind === 'scene') return void dispatchEvent(new Event('find'))
+        // Fuera de una escena, el buscador de lo que se esté viendo.
+        const all = [...document.querySelectorAll<HTMLInputElement>('.view input[type=search], .view input[placeholder^=Buscar]')].filter((x) => x.offsetParent)
+        const field = all.find((x) => x.closest('.view')!.contains(document.activeElement)) ?? all[0]
+        if (field) { field.focus(); field.select() } else state.palette = true
+        return
+      }
       case 'close': close(); return
       case 'reopen': reopen(); return
       case 'side': toggleSide(); return

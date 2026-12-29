@@ -17,6 +17,7 @@ import { messageMenu, sceneMenu } from '../lib/menus'
 import { drop } from '../lib/menu'
 import { attempt, saveLayout, state, toast, type Tab } from '../lib/store'
 import { debounce } from '../lib/util'
+import { beside } from '../lib/wiki'
 
 const p = defineProps<{ tab: Tab; active: boolean }>()
 /** Páginas cargadas, en orden. El desplazamiento las va añadiendo por arriba y por abajo. */
@@ -27,6 +28,8 @@ const msgs = computed(() => pages.value.flatMap((x) => x.messages)), gameId = co
 // En un lado estrecho las fichas no caben junto al texto: salen por encima y solo cuando se piden.
 const root = ref<HTMLElement>(), wide = ref(true), over = ref(false), panel = computed(() => (wide.value ? state.panel : over.value))
 const toPanel = (v: boolean) => { if (wide.value) { state.panel = v; saveLayout() } else over.value = v }
+const entry = ref<{ id: string; turn: number }>()
+watch(() => beside.turn, (turn) => { if (beside.tab === p.tab.id) { entry.value = { id: beside.id, turn }; toPanel(true) } })
 const ro = new ResizeObserver(([e]) => { if (!e.contentRect.width) return; wide.value = e.contentRect.width >= 900; fill() })
 onMounted(() => ro.observe(root.value!)); onScopeDispose(() => ro.disconnect())
 const gm = computed(() => state.games.find((g) => g.id === gameId.value)?.role === 'director')
@@ -212,9 +215,10 @@ const options = (m: Msg) => messageMenu(m, {
         <button class="ico" title="Más opciones" aria-label="Más opciones" @click="drop($event, sceneMenu({ id: tab.scene!, game: gameId, title: tab.title }, true))"><Icon n="more" /></button>
         <button class="ico" :class="{ on: panel }" title="Fichas, notas y combate" aria-label="Fichas, notas y combate" :aria-pressed="panel" @click="toPanel(!panel)"><Icon n="panel" /></button>
       </div>
-      <SceneReader v-slot="{ map }" :pages="pages" :box="box" :scene="tab.scene!" :active="active" :focused="state.active === tab.id"
+      <SceneReader :pages="pages" :box="box" :scene="tab.scene!" :active="active" :focused="state.active === tab.id"
         :first-new="firstNew" :busy="loading || jumping" :visit="visit" :pending="pending" @latest="load">
-      <div ref="box" class="scroll" @scroll.passive="scroll">
+      <template #default="{ map }">
+      <div ref="box" class="scroll" tabindex="-1" @scroll.passive="scroll">
         <div v-if="error" class="empty"><h2>No se ha podido abrir la escena</h2>{{ error }}<br /><button class="btn" @click="load">Reintentar</button></div>
         <div v-else class="msgs"><WidthGrip v-if="look.scene.widthGrip" />
           <details v-if="first?.page === 1 && meta?.desc" class="note" open><summary class="soft">Sobre esta escena</summary><Prose style="margin-top: 6px; font-size: 15px" :html="meta.desc" /><p v-if="meta.meta.summary" style="margin-top: 8px"><strong>Resumen: </strong>{{ meta.meta.summary }}</p></details>
@@ -228,25 +232,32 @@ const options = (m: Msg) => messageMenu(m, {
           <p v-if="info && !msgs.length" class="empty">Todavía no hay mensajes.<template v-if="info.canWrite"> Escribe tú el primero.</template></p>
         </div>
       </div>
+      </template>
+      <template v-if="info && !sel.length && editing === null" #write>
+        <button v-if="info.canWrite" class="say" @click="editing = 0"><span class="cut">{{ closed ? 'Escena cerrada · Puedes escribir' : 'Escribe tu mensaje…' }}</span><kbd>{{ hint('compose') }}</kbd></button>
+        <span v-else class="say shut" role="status" :title="closed ? undefined : 'No tienes permiso para escribir en esta escena'"><Icon :n="closed ? 'lock' : 'eye'" /><span class="cut">{{ closed ? 'Escena cerrada · Solo lectura' : 'Solo lectura' }}</span></span>
+      </template>
+      <template #below>
+        <Outbox :scene="tab.scene!" />
+        <div v-if="sel.length" class="composer"><div class="in row" style="flex-direction: row; flex-wrap: wrap">
+          <strong>{{ sel.length }} seleccionados</strong><select v-model="dest" class="field grow" aria-label="Escena de destino"><option :value="0" disabled>Escena de destino</option><option v-for="s in scenes.filter((x) => x.id !== tab.scene)" :key="s.id" :value="s.id">{{ s.title }}</option></select>
+          <button class="btn main" :disabled="!dest" @click="transfer('mover')">Mover</button><button class="btn" :disabled="!dest" @click="transfer('copiar')">Copiar</button><button class="btn quiet" @click="sel = []">Cancelar</button>
+        </div></div>
+        <Composer v-else-if="editing !== null" :key="editing" ref="composer" :game="gameId" :scene="tab.scene!" :msg="editing" :title="tab.title" :closed="closed" :can-write="info?.canWrite" @close="editing = null" @sent="sent" />
+      </template>
       </SceneReader>
-      <Outbox :scene="tab.scene!" />
-      <div v-if="sel.length" class="composer"><div class="in row" style="flex-direction: row; flex-wrap: wrap">
-        <strong>{{ sel.length }} seleccionados</strong><select v-model="dest" class="field grow" aria-label="Escena de destino"><option :value="0" disabled>Escena de destino</option><option v-for="s in scenes.filter((x) => x.id !== tab.scene)" :key="s.id" :value="s.id">{{ s.title }}</option></select>
-        <button class="btn main" :disabled="!dest" @click="transfer('mover')">Mover</button><button class="btn" :disabled="!dest" @click="transfer('copiar')">Copiar</button><button class="btn quiet" @click="sel = []">Cancelar</button>
-      </div></div>
-      <Composer v-else-if="editing !== null" :key="editing" ref="composer" :game="gameId" :scene="tab.scene!" :msg="editing" :title="tab.title" :closed="closed" :can-write="info?.canWrite" @close="editing = null" @sent="sent" />
-      <div v-else-if="info?.canWrite" class="composer"><div class="in"><button class="field soft" style="text-align: left; cursor: text; display: flex" @click="editing = 0"><span class="grow">{{ closed ? 'Escena cerrada · Tienes permiso para escribir' : 'Escribe tu mensaje…' }}</span><kbd>{{ hint('compose') }}</kbd></button></div></div>
-      <div v-else-if="closed" class="composer"><div class="in row scene-closed" role="status"><Icon n="lock" />Escena cerrada · Solo lectura</div></div>
-      <div v-else-if="info" class="composer"><div class="in row scene-closed" role="status"><Icon n="eye" />Solo lectura · No tienes permiso para escribir en esta escena</div></div>
     </div>
-    <Aside v-if="panel && gameId" v-model:sheet="sheet" @roll="roll" :game="gameId" :scene="tab.scene" :title="tab.title" :active="active" />
+    <Aside v-if="panel && gameId" v-model:sheet="sheet" @roll="roll" :game="gameId" :scene="tab.scene" :title="tab.title" :active="active" :entry="entry" />
   </div>
 </template>
 <style scoped>
 .scene.slim .thread > .bar .scene-closed { display: inline-flex }
 .scene-closed { color: var(--soft); flex-shrink: 0 }
 .scene-closed svg { width: 15px; height: 15px }
-.composer .scene-closed { flex-direction: row; align-items: center; justify-content: center; padding: 8px; gap: 6px }
+.msgs { padding-bottom: 84px }
+.composer { padding-right: var(--bar, 0) }
+.scroll { outline: none }
+.say { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 4px 12px; border-radius: 8px; color: var(--soft); font-size: 14px } .say .cut { flex: 1 } button.say { background: var(--main); box-shadow: inset 0 0 0 1px var(--line); cursor: text } button.say:hover { box-shadow: inset 0 0 0 1px var(--accent); color: var(--text) } .shut { justify-content: center } .shut .cut { flex: none } .shut svg { width: 15px; height: 15px }
 .page-more { display: flex; margin: 4px auto }
 .day { display: flex; align-items: center; justify-content: center; color: var(--soft); gap: 12px; margin-block: 10px 4px; font-size: 12px; font-weight: 500 }
 .day::before, .day::after { content: ""; height: 1px; background: var(--line); flex: 1 }

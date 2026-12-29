@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onScopeDispose, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onScopeDispose, reactive, ref, watch } from 'vue'
 import { api, on } from '../lib/api'
 import Face from './Face.vue'
 import { attempt, beforeRefresh, open, saveLayout, state, useCached, type Tab } from '../lib/store'
@@ -9,6 +9,7 @@ import type { Items } from '../lib/menu'
 import { SITE } from '../lib/route'
 import { characterKind } from '../../core/wiki'
 import { debounce } from '../lib/util'
+import { entryOf } from '../lib/wiki'
 import CharacterForm from './CharacterForm.vue'
 import CombatPanel from './CombatPanel.vue'
 import Icon from './Icon.vue'
@@ -16,7 +17,7 @@ import Sheet from './Sheet.vue'
 
 const WikiView = defineAsyncComponent(() => import('../views/WikiView.vue'))
 
-const p = defineProps<{ game: number; scene?: number; title: string; active: boolean }>()
+const p = defineProps<{ game: number; scene?: number; title: string; active: boolean; /** Entrada que se pide ver en la enciclopedia. */ entry?: { id: string; turn: number } }>()
 const sheet = defineModel<number>('sheet', { default: 0 }), creating = ref(false)
 defineEmits<{ roll: [{ formula: string; motivo: string }] }>()
 let start: { id: number; x: number; width: number } | undefined
@@ -34,7 +35,8 @@ function move(e: PointerEvent) {
   if (start?.id === e.pointerId) resize(start.width + start.x - e.clientX)
 }
 const at = ref<'pj' | 'wiki' | 'notes' | 'fight' | 'ai'>('pj')
-const wikiTab = computed<Tab>(() => ({ id: 'wiki-side-' + p.game, kind: 'wiki', title: 'Enciclopedia', game: p.game }))
+const wikiTab = computed<Tab>(() => reactive({ id: 'wiki-side-' + p.game, kind: 'wiki', title: 'Enciclopedia', game: p.game }))
+watch(() => p.entry?.turn, (n) => { if (n) { at.value = 'wiki'; wikiTab.value.q = p.entry!.id || undefined } }, { immediate: true })
 const list = useCached(() => `/partidas/api/get-pjs-cinta/${p.game}`)
 const note = ref(''), noteKey = computed(() => `notes:${p.game}`), out = ref(''), busy = ref(false)
 watch(() => p.game, async () => { sheet.value = 0; list.load(); note.value = (await api.pref(noteKey.value)) ?? '' }, { immediate: true })
@@ -46,7 +48,8 @@ onScopeDispose(on('pref', (x) => { if (x.k === noteKey.value && document.activeE
 const who = (c: any): Items => [
   { t: 'Ver la ficha', i: 'user', run: () => { sheet.value = c.id } },
   { t: `Buscar lo que dice ${c.nombre}`, i: 'search', run: () => open({ kind: 'search', game: p.game, ref: `author:${c.nombre}`, title: `Buscar · ${c.nombre}` }) },
-  { t: 'Apuntar en la enciclopedia', i: 'wiki', run: () => { state.entry = { game: p.game, name: c.nombre, char: c.id, kind: characterKind(c) } } },
+  { t: 'Ver en la enciclopedia', i: 'wiki', run: () => { at.value = 'wiki'; wikiTab.value.q = entryOf(p.game, c.id, c.nombre)?.id ?? 'pj-' + c.id } },
+  { t: 'Apuntar en la enciclopedia', i: 'edit', run: () => { state.entry = { game: p.game, name: c.nombre, char: c.id, kind: characterKind(c) } } },
   gm.value && c.jugadores?.length === 1 && c.jugadores[0].id && { t: `Escribir a ${c.jugadores[0].nombre}`, i: 'mail', run: () => open({ kind: 'inbox', title: 'Mensajes', q: `to=${c.jugadores[0].id}&name=${encodeURIComponent(c.jugadores[0].nombre)}` }) },
   '-', { t: 'Copiar enlace', i: 'link', run: () => copy(`${SITE}/personajes/${c.id}`) },
 ]

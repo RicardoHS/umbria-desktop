@@ -4,7 +4,7 @@ import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { Hit, Msg } from '../../core/types'
 import { api, shell } from '../lib/api'
 import { popup } from '../lib/menu'
-import { gameMenu, sceneMenu } from '../lib/menus'
+import { gameMenu, sceneMenu, wikiItems } from '../lib/menus'
 import { attempt, open, openAside, openUrl, refreshApp, reopen, saveLayout, state, tab, toast, unread, unsplit, split, type Tab } from '../lib/store'
 import { look, stepZoom } from '../lib/look'
 import { debounce, rankBy, mod, when } from '../lib/util'
@@ -23,10 +23,10 @@ const scope = computed(() => state.games.find((g) => g.id === state.game))
 
 const go = (kind: any, title: string, x = {}) => () => open({ kind, title, ...x })
 const actions = computed<Item[]>(() => [
-  ...(tab.value?.kind === 'scene' ? [{ t: 'Escribir en esta escena', i: 'edit', k: hint('compose'), run: () => { dispatchEvent(new Event('compose')) } }] : []),
+  ...(tab.value?.kind === 'scene' ? [{ t: 'Buscar en esta escena', i: 'search', k: hint('find'), run: () => { dispatchEvent(new Event('find')) } }, { t: 'Escribir en esta escena', i: 'edit', k: hint('compose'), run: () => { dispatchEvent(new Event('compose')) } }] : []),
   ...(state.game ? [
     { t: 'Descargar la partida para buscar en ella', i: 'down', run: () => { attempt(api.indexGame(state.game)); toast('Descargando en segundo plano…') } },
-    { t: 'Chat de la partida', i: 'chat', run: go('chat', 'Chat', { game: state.game }) }, { t: 'Enciclopedia de la partida', i: 'wiki', run: go('wiki', 'Enciclopedia', { game: state.game }) },
+    { t: 'Chat de la partida', i: 'chat', run: go('chat', 'Chat', { game: state.game }) }, ...(wikiItems(state.game, 'Enciclopedia de la partida') as Item[]),
     { t: 'Configurar la partida', i: 'gear', run: go('config', 'Configurar partida', { game: state.game }) }, { t: 'Anexos y música', i: 'image', run: go('annex', 'Anexos', { game: state.game }) }, { t: 'Barajas de la partida', i: 'cards', run: go('decks', 'Barajas', { game: state.game }) },
     { t: 'Exportar la partida a EPUB o PDF', i: 'down', run: go('export', 'Exportar', { game: state.game }) },
   ] : []),

@@ -1,8 +1,9 @@
 import { veilMessage } from './rolls'
 import type { Draft, Hit, Msg, Scene, Sql } from './types'
 import { finished } from './scene-status'
-import { messageQuery, Vocabulary } from './search'
+import { fold, messageQuery, Vocabulary } from './search'
 import { plain } from './html'
+import { flatten } from './find'
 
 const SCHEMA = `
 create table if not exists kv(k text primary key, v text not null, ts integer not null);
@@ -39,6 +40,10 @@ create table if not exists marks(scene integer primary key, message integer);
 `
 
 export interface SearchQuery { q: string; approximate?: boolean; game?: number; scene?: number; author?: string; from?: number; to?: number; limit?: number; offset?: number; order?: 'rank' | 'new' | 'old' }
+
+/** Los mensajes de una entrada de la enciclopedia: los que ha escrito (`by`) o los de otros que la nombran (`about`). */
+export interface EntryQuery { game: number; mode: 'by' | 'about'; names: string[]; char?: number; person?: boolean; q?: string; scene?: number; author?: string; ids?: number[]; order?: 'new' | 'old'; limit?: number }
+export interface EntryMessages { hits: Hit[]; total: number; scenes: { id: number; title: string; n: number }[]; authors: string[] }
 
 /** Convierte lo que escribe el usuario en una consulta FTS segura: cada palabra es un prefijo y "así" una frase. */
 export function ftsQuery(q: string): string { return messageQuery(q).prefix }
@@ -178,6 +183,52 @@ export class Db {
   }
   dropMessage(id: number) { this.vocabulary = undefined; this.sql.run('delete from messages where id=?', id) }
 
+  entryMessages(e: EntryQuery): EntryMessages {
+    const names = new Set(e.names.map((n) => fold(n.trim())).filter(Boolean))
+    const none: EntryMessages = { hits: [], total: 0, scenes: [], authors: [] }
+    if (!names.size) return none
+    // Con ficha manda el identificador: otro personaje puede llamarse igual. Sin ella, el nombre con el que se firma.
+    const signed = this.sql.all<{ author: string }>('select distinct author from messages where game=? and coalesce(char_id,0)=0', e.game).map((r) => r.author).filter((a) => names.has(fold(a.trim())))
+    const own: string[] = [], op: unknown[] = []
+    if (e.char) { own.push('coalesce(m.char_id,0)=?'); op.push(e.char) }
+    if (signed.length) { own.push(`(coalesce(m.char_id,0)=0 and m.author in (${signed.map(() => '?').join(',')}))`); op.push(...signed) }
+    if (!e.char && e.person) {
+      const named = this.sql.all<{ author: string }>('select distinct author from messages where game=? and char_id>0', e.game).map((r) => r.author).filter((a) => names.has(fold(a.trim())))
+      if (named.length) { own.push(`m.author in (${named.map(() => '?').join(',')})`); op.push(...named) }
+    }
+    const w = ['m.game=?'], p: unknown[] = [e.game]
+    const typed = messageQuery(e.q ?? '').prefix
+    let match = typed && `text:(${typed})`
+    if (e.mode === 'by') {
+      if (!own.length) return none
+      w.push(`(${own.join(' or ')})`); p.push(...op)
+    } else {
+      // Solo en el texto: la columna del autor también está en el índice.
+      const phrases = [...names].map((n) => (n.match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')).filter(Boolean).map((n) => `"${n}"`)
+      if (!phrases.length) return none
+      match = `text:(${phrases.join(' OR ')})${match && ` AND ${match}`}`
+      if (e.person && own.length) { w.push(`not (${own.join(' or ')})`); p.push(...op) }
+    }
+    const from = match ? 'messages_fts join messages m on m.id=messages_fts.rowid' : 'messages m'
+    const base = match ? ['messages_fts match ?', ...w] : w, bp = match ? [match, ...p] : p
+    // Las listas de los filtros no dependen de los propios filtros.
+    const scenes = this.sql.all(`select m.scene id, coalesce(sc.title,'') title, count(*) n from ${from} left join scenes sc on sc.id=m.scene where ${base.join(' and ')} group by m.scene order by coalesce(sc.pos,0), m.scene`, ...bp)
+    const authors = e.mode === 'about' ? this.sql.all(`select distinct m.author a from ${from} where ${base.join(' and ')} order by 1 collate nocase`, ...bp).map((r) => r.a) : []
+    const f = [...base], fp = [...bp]
+    if (e.scene) { f.push('m.scene=?'); fp.push(e.scene) }
+    if (e.author) { f.push('m.author=?'); fp.push(e.author) }
+    if (e.ids) { f.push('m.id in (select value from json_each(?))'); fp.push(JSON.stringify(e.ids)) }
+    const total = this.sql.get(`select count(*) n from ${from} where ${f.join(' and ')}`, ...fp)!.n, dir = e.order === 'old' ? 'asc' : 'desc'
+    const rows = this.sql.all(`select m.id, m.scene, m.game, m.author, m.ts, sc.title st, json_extract(m.json, '$.emisor.url') face,
+        ${match ? "snippet(messages_fts, 0, char(1), char(2), '…', 40)" : 'substr(m.text, 1, 420)'} sn
+      from ${from} left join scenes sc on sc.id=m.scene where ${f.join(' and ')} order by m.ts ${dir}, m.id ${dir} limit ?`, ...fp, Math.min(500, Math.max(1, e.limit ?? 20)))
+    return { total, scenes, authors, hits: rows.map((r) => ({ id: r.id, scene: r.scene, game: r.game, author: r.author, ts: r.ts, sceneTitle: r.st ?? '', gameTitle: '', snippet: r.sn, face: r.face ?? '' })) }
+  }
+  /** Mensajes guardados de una escena que contienen el texto tal cual, en orden de lectura. */
+  findInScene(scene: number, q: string) {
+    const want = flatten(q).trim(), rows = this.sql.all<{ id: number; page: number; idx: number; text: string }>('select id, page, idx, text from messages where scene=? order by page, idx', scene)
+    return { stored: rows.length, hits: want ? rows.filter((r) => flatten(r.text).includes(want)).map(({ id, page, idx }) => ({ id, page, idx })) : [] }
+  }
   search(s: SearchQuery): { hits: Hit[]; ms: number } {
     const t = performance.now()
     const query = messageQuery(s.q), w: string[] = [], p: unknown[] = []

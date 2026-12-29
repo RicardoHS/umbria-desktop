@@ -9,6 +9,8 @@ export const commands = {
   panel: ['Mostrar u ocultar el panel derecho', 'Mod+J'],
   split: ['Partir o juntar la vista', 'Mod+\\'],
   refresh: ['Refrescar la aplicación', 'Mod+R'],
+  // La última: si alguien ya usaba Ctrl+F para otra cosa, manda lo suyo.
+  find: ['Buscar en la escena abierta', 'Mod+F'],
 } as const
 export type Command = keyof typeof commands
 export type Bindings = Partial<Record<Command, string>>
@@ -37,7 +39,7 @@ export function problem(id: Command, key: string, bindings: Bindings) {
 }
 export function webShortcut(e: Press, bindings?: Bindings) {
   const id = action(e, bindings)
-  if (id) return id !== 'jump' && chord(e) !== 'Mod+K'
+  if (id) return id !== 'jump' && id !== 'find' && chord(e) !== 'Mod+K'
   return !!((e.ctrlKey || e.metaKey) && !e.altKey && /^(?:[0-9+=-]|Tab)$/.test(e.key)) ||
     !!(e.altKey && !e.ctrlKey && !e.metaKey && /^Arrow(Left|Right)$/.test(e.key))
 }
