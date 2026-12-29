@@ -77,7 +77,7 @@ Las tiradas guardadas como ocultas llevan un candado y no se pueden usar en tabl
 
 ### Escenas cerradas
 
-En la versión posterior a la 0.2.3, el candado aparece delante del título de las escenas cerradas. Se ve en las pestañas, la cabecera de la escena, las listas, el inicio, el buscador, la historia de la partida, la selección de escenas para exportar, la enciclopedia y los desplegables de escenas.
+Desde la 0.2.4, el candado aparece delante del título de las escenas cerradas. Se ve en las pestañas, la cabecera de la escena, las listas, el inicio, el buscador, la historia de la partida, la selección de escenas para exportar, la enciclopedia y los desplegables de escenas.
 
 El HTML de las escenas no siempre indica el cierre. Dirección dispone de un listado adicional con el indicador de finalización. También se usa el estado que acompaña a los mensajes. Si falta, se mantiene el último estado explícito. Tanto las escenas abiertas como las que figuran **Sin confirmar** aparecen sin candado. El permiso para escribir se comprueba por separado.
 

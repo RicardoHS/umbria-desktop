@@ -21,7 +21,7 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 
 Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
 
-## En desarrollo para la siguiente versión
+## Novedades de la 0.2.4
 
 Un candado delante del título identifica las [escenas cerradas](docs/evaluacion.md#escenas-cerradas). Puedes reconocerlas desde las pestañas, las listas y el buscador sin abrirlas.
 
