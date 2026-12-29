@@ -84,13 +84,29 @@ export function matcher(entries: Pick<Entry, 'id' | 'name' | 'aliases'>[]): Matc
   const words = [...by.keys()].sort((a, b) => b.length - a.length).slice(0, 800)
   return { re: new RegExp(`(?<![\\p{L}\\p{N}])(${words.map(loose).join('|')})(?![\\p{L}\\p{N}])`, 'giu'), of: (w) => by.get(fold(w).replace(/\s+/g, ' ')) }
 }
-/** Lo escribe el usuario o llega de otro equipo suyo: se recorta y se valida igual. */
+const limits = { aliases: 20, text: 60_000, refs: 200, links: 100 }
+
+/** Una fusión borra la entrada de origen tras guardar el destino. Hay que rechazar
+ * el cambio antes de guardar si se perdería parte de lo que se quiere conservar. */
+export function checkEntrySize(e: Partial<Entry>) {
+  const check = (key: keyof typeof limits, unit: string) => {
+    if ((e[key]?.length ?? 0) > limits[key]) {
+      throw new Error(`La entrada superaría el límite de ${limits[key]} ${unit}. No se ha guardado el cambio.`)
+    }
+  }
+  check('aliases', 'nombres alternativos')
+  check('text', 'caracteres de notas')
+  check('refs', 'mensajes enlazados')
+  check('links', 'relaciones')
+}
+
+/** Valida y acota también los datos que llegan de otro equipo. */
 export function cleanEntry(e: any): Entry {
   const s = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '')
   return {
-    id: s(e.id, 60) || crypto.randomUUID(), game: Number(e.game) || 0, kind: e.kind in KINDS ? e.kind : 'nota', name: s(e.name, 120).trim(), aliases: (Array.isArray(e.aliases) ? e.aliases : []).map((a: unknown) => s(a, 120).trim()).filter(Boolean).slice(0, 20),
-    text: s(e.text, 60_000), image: s(e.image, 2000) || undefined, char: Number(e.char) || undefined, solved: !!e.solved || undefined, updated: Number(e.updated) || Date.now(),
-    refs: (Array.isArray(e.refs) ? e.refs : []).filter((r: any) => Number(r?.msg)).map((r: any) => ({ scene: Number(r.scene) || 0, msg: Number(r.msg), who: s(r.who, 120) || undefined, quote: s(r.quote, 400) || undefined })).slice(0, 200),
-    links: (Array.isArray(e.links) ? e.links : []).map((l: any) => ({ id: s(l?.id, 60) || undefined, char: Number(l?.char) || undefined, name: s(l?.name, 120).trim() })).filter((l: Link) => l.name).slice(0, 100),
+    id: s(e.id, 60) || crypto.randomUUID(), game: Number(e.game) || 0, kind: e.kind in KINDS ? e.kind : 'nota', name: s(e.name, 120).trim(), aliases: (Array.isArray(e.aliases) ? e.aliases : []).map((a: unknown) => s(a, 120).trim()).filter(Boolean).slice(0, limits.aliases),
+    text: s(e.text, limits.text), image: s(e.image, 2000) || undefined, char: Number(e.char) || undefined, solved: !!e.solved || undefined, updated: Number(e.updated) || Date.now(),
+    refs: (Array.isArray(e.refs) ? e.refs : []).filter((r: any) => Number(r?.msg)).map((r: any) => ({ scene: Number(r.scene) || 0, msg: Number(r.msg), who: s(r.who, 120) || undefined, quote: s(r.quote, 400) || undefined })).slice(0, limits.refs),
+    links: (Array.isArray(e.links) ? e.links : []).map((l: any) => ({ id: s(l?.id, 60) || undefined, char: Number(l?.char) || undefined, name: s(l?.name, 120).trim() })).filter((l: Link) => l.name).slice(0, limits.links),
   }
 }

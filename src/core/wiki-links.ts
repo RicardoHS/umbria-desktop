@@ -1,8 +1,7 @@
 import { fold } from './search'
-import type { Entry, Link } from './wiki'
+import { checkEntrySize, type Entry, type Link } from './wiki'
 
 const same = (a: string, b: string) => fold(a.trim()) === fold(b.trim())
-const MAX = 20
 
 /** Las sugerencias cambian de identificador al guardarse. Por eso el enlace lleva también el personaje y el nombre. */
 export const linkTo = (e: Entry): Link => ({ ...(/^(auto|pj)-/.test(e.id) ? {} : { id: e.id }), ...(e.char ? { char: e.char } : {}), name: e.name })
@@ -27,13 +26,14 @@ export const canBeAlias = (e: Entry) => !e.char || e.id.startsWith('auto-')
 export function merged(to: Entry, from: Entry): Entry {
   const aliases = [...to.aliases]
   for (const n of [from.name, ...from.aliases]) if (![to.name, ...aliases].some(a => same(a, n))) aliases.push(n)
-  if (aliases.length > MAX) throw new Error(`«${to.name}» ya tiene ${MAX} nombres. Quita alguno al editarla.`)
   const links = [...(to.links ?? []), ...(from.links ?? [])].filter((l, i, all) =>
     !resolve(l, [to, from]) && all.findIndex(x => x.id === l.id && x.char === l.char && same(x.name, l.name)) === i)
-  return {
+  const result = {
     ...to, aliases, links, text: [to.text, from.text].filter(Boolean).join('\n\n'), image: to.image || from.image, char: to.char || from.char,
     refs: [...to.refs, ...from.refs.filter(r => !to.refs.some(o => o.msg === r.msg))],
   }
+  checkEntrySize(result)
+  return result
 }
 
 /** Sin buscar nada, primero lo que comparte una palabra con el nombre y luego los personajes. */

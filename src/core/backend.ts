@@ -8,7 +8,7 @@ import { readMeta, stripMeta, writeMeta, type SceneMeta } from './meta'
 import { Net, SessionEnded } from './net'
 import { awake, due, MOVES, toTurns, type Snoozed, type Turn } from './turns'
 import { WikiIndex, type Passage } from './wiki-index'
-import { cleanEntry, type Entry } from './wiki'
+import { checkEntrySize, cleanEntry, type Entry } from './wiki'
 import { plain } from './html'
 import { merge, type SyncItem } from './sync'
 import type { Draft, Game, PageData, Req, Role, Scene, Sql, Transport } from './types'
@@ -785,6 +785,7 @@ export class Backend {
   }
   wiki(game: number): Entry[] { return this.db.docs('wiki', this.own('wiki|'), game).filter((r) => !r.deleted).map((r) => cleanEntry(JSON.parse(r.data))) }
   putEntry(e: Partial<Entry>): Entry {
+    checkEntrySize(e)
     const x = cleanEntry({ ...e, updated: Date.now() })
     if (!x.name) throw new Error('Ponle un nombre.')
     this.db.putDoc(this.own(`wiki|${x.id}`), 'wiki', x.game, x, x.updated)

@@ -43,3 +43,32 @@ it('un personaje del reparto no puede ser el alias de otro, y se propone antes l
   const hint = entry('auto-mauro', 'Mauro')
   expect(likely(hint, [ela, hint, entry('auto-luz', 'Luz', { mentions: 9 }), entry('auto-c', 'Capitán Mauro')]).map(e => e.name)).toEqual(['Capitán Mauro', 'Ela', 'Luz'])
 })
+
+it('rechaza la fusión si se recortarían las notas, los mensajes o las relaciones', () => {
+  const b = new Backend(memorySql(), new FakeUmbria().transport, () => {})
+  const full = b.putEntry(entry('a', 'Faro', {
+    text: 'a'.repeat(60_000),
+    refs: Array.from({ length: 200 }, (_, i) => ({ scene: 1, msg: i + 1 })),
+    links: Array.from({ length: 100 }, (_, i) => ({ name: 'Lugar ' + i })),
+  }))
+  const other = b.putEntry(entry('b', 'Torre'))
+  expect(() => merged(full, { ...other, text: 'x' })).toThrow('caracteres de notas')
+  expect(() => merged(full, { ...other, refs: [{ scene: 1, msg: 201 }] })).toThrow('mensajes enlazados')
+  expect(() => merged(full, { ...other, links: [{ name: 'Puerto' }] })).toThrow('relaciones')
+  expect(() => b.putEntry({ ...full, links: [...full.links!, linkTo(other)] })).toThrow('relaciones')
+  expect(b.wiki(1)).toEqual(expect.arrayContaining([full, other]))
+  expect(merged(full, { ...other, refs: [{ scene: 1, msg: 1 }] }).refs).toHaveLength(200)
+})
+
+it('sincroniza los nombres, notas, mensajes y la relación visible desde ambas entradas', () => {
+  const a = new Backend(memorySql(), new FakeUmbria().transport, () => {})
+  const b = new Backend(memorySql(), new FakeUmbria().transport, () => {})
+  const port = a.putEntry(entry('p', 'Puerto'))
+  const tower = entry('t', 'Torre', { text: 'Encendida', refs: [{ scene: 1, msg: 4 }], links: [linkTo(port)] })
+  a.putEntry(merged(entry('f', 'Faro'), tower))
+  b.syncApply(a.syncItems())
+  const book = b.wiki(1), lighthouse = book.find(e => e.id === 'f')!, harbor = book.find(e => e.id === 'p')!
+  expect(lighthouse).toMatchObject({ aliases: ['Torre'], text: 'Encendida', refs: tower.refs })
+  expect(related(lighthouse, book)).toEqual([harbor])
+  expect(related(harbor, book)).toEqual([lighthouse])
+})
