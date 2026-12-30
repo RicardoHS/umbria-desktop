@@ -12,7 +12,7 @@ import { WikiIndex, type Passage } from './wiki-index'
 import { checkEntrySize, cleanEntry, type Entry } from './wiki'
 import { plain } from './html'
 import { merge, type SyncItem } from './sync'
-import type { Draft, Game, PageData, Req, Role, Scene, Sql, Transport } from './types'
+import type { Draft, Game, Overlap, PageData, Place, Req, Role, Scene, Sql, Transport } from './types'
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
@@ -38,6 +38,15 @@ export interface Queued { id: number; title: string; at: number; state: 'wait' |
 export interface SendArgs {
   game: number; scene: number; msg?: number; html: string; notes?: string; footnotes?: string
   from: number; to: number[]; tags?: any[]; boards?: number[]; polls?: any[]; rolling?: boolean; draft?: string
+  /** El mensaje ya existe en la web solo porque se tiraron dados antes de enviarlo. */
+  provisional?: boolean
+  /** Guardarlo oculto, a la espera de publicar la cadena. */
+  chain?: boolean
+  /** Mensajes de la cadena que conocía quien escribe. Sin cadena propia, evita publicar la de otra ventana. */
+  seen?: number
+  /** Cuándo se empezó a escribir, firmado por la web. */
+  start?: string
+  place?: Place
 }
 
 /** Ajustes del equipo, comunes a todas las cuentas. */
@@ -381,7 +390,7 @@ export class Backend {
     const i = JSON.parse(s.info)
     return {
       scene, game: s.game, perPage: Number(i.per_page) || undefined, title: s.title, gameTitle: i.partida.title, page, pages: s.pages, total: s.total, target, cached: true, ts,
-      canWrite: flag(i.permissions?.nuevo_mensaje) ?? false, canManage: flag(i.permissions?.gestionar_mensajes) ?? false, finished: finished(i),
+      canWrite: flag(i.permissions?.nuevo_mensaje) ?? false, canManage: flag(i.permissions?.gestionar_mensajes) ?? false, finished: finished(i), chain: Number(i.cadena) || 0,
       messages: this.db.pageMessages(scene, page),
     }
   }
@@ -569,20 +578,37 @@ export class Backend {
       return d
     } catch (e) {
       const old = !msg && !(e instanceof ApiError) && !signal.aborted && this.db.kv(k)
-      if (old) return { ...old.v, offline: true }
+      if (old) return { ...old.v, inicio: undefined, escribiendo: [], offline: true }
       throw e
     }
   }
   async send(a: SendArgs): Promise<number> {
+    const r = await this.post(a)
+    if (typeof r !== 'number') throw new ApiError('Alguien ha publicado mientras escribías. El borrador se conserva.', 409)
+    return r
+  }
+  /** Envía un mensaje. Si otra persona ha publicado entretanto no lo envía: devuelve qué, para elegir dónde va. */
+  async post(a: SendArgs): Promise<number | Overlap> {
+    const fresh = !a.msg || !!a.provisional
+    // Un mensaje normal de dirección publica la cadena que hubiera abierta, también la empezada en la web.
+    if (fresh && !a.rolling && !a.chain && !a.seen && this.games().some((g) => g.id === a.game && g.role === 'director')) {
+      const n = Number((await this.json({ path: `/partidas/api/nuevo-mensaje/${a.scene}` })).cadena?.mensajes) || 0
+      if (n) throw new ApiError(`Esta escena tiene una cadena sin publicar con ${n === 1 ? 'un mensaje oculto' : `${n} mensajes ocultos`}. Decide si este se añade a ella o la cierra.`, 409)
+    }
     const body: any = {
-      tirando: !!a.rolling, editando: !!a.msg, id_partida: a.game, escena: a.scene, texto: a.html, footnotes: a.footnotes ?? '',
+      tirando: !!a.rolling, editando: !fresh, id_partida: a.game, escena: a.scene, texto: a.html, footnotes: a.footnotes ?? '',
       destinatarios: a.to, etiquetas: a.tags ?? [], tableros: a.boards ?? [], tableros_manual: [], encuestas: a.polls ?? [],
     }
     if (a.from) body.personaje = a.from // Dirección es 0 en la lista, pero el servidor exige omitirlo.
     if (a.notes) body.observaciones = a.notes
     if (a.msg) body.id_mensaje = a.msg
+    if (fresh && a.chain && !a.rolling) body.encadenar = true
+    if (fresh && a.start && !a.rolling) body.inicio = a.start
+    if (fresh && a.place) body.colocar = a.place
     const signal = this.net.signal, res = await this.raw({ method: 'POST', path: '/partidas/api/mensaje', json: body })
     signal.throwIfAborted()
+    const overlap = this.overlap(res)
+    if (overlap) return overlap
     const id = Number(res.headers['message_id'])
     if (res.status >= 400 || !id) throw new ApiError(`No se ha podido guardar el mensaje (${res.status}). El borrador se conserva.`, res.status)
     // El borrador solo desaparece cuando el servidor ha confirmado el envío.
@@ -593,12 +619,34 @@ export class Backend {
     }
     return id
   }
+  private overlap(r: { status: number; body: string }): Overlap | undefined {
+    if (r.status !== 409) return
+    try { const c = JSON.parse(r.body).conflicto; return Array.isArray(c?.publicados) && c.publicados.length ? c : undefined } catch { /* no es un conflicto conocido */ }
+  }
+  /** Publica o borra los mensajes ocultos de la cadena. */
+  async endChain(scene: number, how: 'publicar' | 'descartar', place?: Place): Promise<Overlap | void> {
+    const signal = this.net.signal, res = await this.raw({ method: 'POST', path: `/partidas/api/cadena/${scene}/${how === 'descartar' ? how : 'publicar'}`, json: place ? { colocar: place } : {} })
+    signal.throwIfAborted()
+    const overlap = this.overlap(res)
+    if (overlap) return overlap
+    if (res.status >= 400) throw new ApiError('No se ha podido completar la operación. Los mensajes siguen ocultos.', res.status)
+    // La cadena puede ocupar varias páginas y solo se vuelve a pedir la última.
+    if (how === 'descartar') this.db.sql.run("delete from messages where scene=? and json_extract(json,'$.oculto')='cadena'", scene)
+    else this.db.sql.run("update messages set json=json_set(json,'$.oculto',null) where scene=? and json_extract(json,'$.oculto')='cadena'", scene)
+    await this.openPage(scene).catch(() => {})
+    if (!signal.aborted) this.emit(`scene:${scene}`)
+  }
+  /** Dice a los demás que se está escribiendo, o que ya no. Caduca sola en la web, así que perder un aviso no importa. */
+  async writing(scene: number, now: { start: string; from: number; to: number[] } | null) {
+    await this.raw({ method: 'POST', path: `/partidas/api/escribiendo/${scene}`, json: now ? { inicio: now.start, personaje: now.from, destinatarios: now.to } : { fin: true } }).catch(() => {})
+  }
   // ---------- cola de envíos ----------
   private get account() { return Number(this.db.kv('owner')?.v ?? 0) }
   outbox(): Queued[] { return this.db.sql.all('select * from outbox where owner=? order by at, id', this.account).map((r) => ({ id: r.id, title: r.title, at: r.at, state: r.state, error: r.error, args: JSON.parse(r.args) })) }
   /** Deja un mensaje para más tarde. `at` es la hora a la que sale; 0, en cuanto haya conexión. El texto pasa del borrador a la cola en el mismo paso. */
   queue(a: SendArgs, title: string, at = 0) {
-    const { draft, rolling, ...args } = a
+    // Al salir más tarde no se sabe quién habrá escrito: va al final.
+    const { draft, rolling, start, place, ...args } = a
     this.db.tx(() => this.db.sql.run("insert into outbox(owner,title,args,at,state) values(?,?,?,?,'wait')", this.account, title, JSON.stringify(args), Math.max(0, Math.round(at))))
     if (draft) this.dropDraft(draft)
     this.emit('outbox')
@@ -883,7 +931,7 @@ export class Backend {
 /** Métodos que la interfaz puede invocar. Lista cerrada: lo que no está aquí no se expone. */
 export const EXPOSED = [
   'login', 'whoami', 'me', 'act', 'html', 'logout', 'cached', 'fresh', 'games', 'pmCount', 'refreshNews', 'scenes', 'sceneEdit', 'saveScene', 'moveScene', 'deleteScene',
-  'cachedPage', 'openPage', 'locate', 'markUnread', 'indexGame', 'indexStatus', 'composeInfo', 'send', 'deleteMessage', 'transfer', 'roll', 'setField', 'sendPm', 'replyPm', 'readPm',
+  'cachedPage', 'openPage', 'locate', 'markUnread', 'indexGame', 'indexStatus', 'composeInfo', 'send', 'post', 'endChain', 'writing', 'deleteMessage', 'transfer', 'roll', 'setField', 'sendPm', 'replyPm', 'readPm',
   'forumReply', 'forumTopic', 'forumReact', 'forumFollow', 'forumRead', 'createGame', 'setNotifications', 'upload', 'search', 'sharedMusic', 'gamePositions', 'authors', 'allScenes', 'closedScenes',
   'localScenes', 'drafts', 'draft', 'putDraft', 'dropDraft', 'draftVersions', 'pref', 'setPref', 'stats', 'clearCache', 'sceneText',
   'outbox', 'queue', 'unqueue', 'requeue', 'turns', 'snooze', 'refreshTurns', 'wiki', 'wikiSuggestions', 'putEntry', 'dropEntry', 'entryMessages', 'findInScene', 'recent', 'gameOverview', 'stored',

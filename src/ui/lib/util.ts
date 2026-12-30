@@ -4,6 +4,11 @@ const hm = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' })
 const dm = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' })
 const dmy = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' })
 export const fullDate = (t: number) => new Intl.DateTimeFormat('es', { dateStyle: 'full', timeStyle: 'short' }).format(t)
+/** Hora de un día reciente, para frases: «a las 12:31», «a la 1:05 del 29/12». */
+export function clock(t: number, now = new Date()) {
+  const d = new Date(t), h = `a ${d.getHours() === 1 ? 'la' : 'las'} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+  return d.toDateString() === now.toDateString() ? h : `${h} del ${d.getDate()}/${d.getMonth() + 1}`
+}
 export function when(v: number | string | null | undefined): string {
   if (!v) return ''
   const t = typeof v === 'number' ? v : Date.parse(v)

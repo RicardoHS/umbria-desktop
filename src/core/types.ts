@@ -38,13 +38,21 @@ export interface Msg {
   emisor: { nombre: string; url: string; rol?: string; id_personaje?: number }
   destinatarios: { id: number; nombre: string; imagen?: string; /** Ya lo ha leído. */ leido?: boolean; visible?: boolean }[]
   tiradas: any[]; encuestas: any[]; tableros: any[]; etiquetas: any[]
+  /** Todavía no lo ven los jugadores: espera al cierre de la cadena o solo se ha guardado para tirar dados. */
+  oculto?: 'cadena' | 'tiradas' | null
+  /** Turno del combate activo cuando se escribió. */
+  iniciativa?: any
   permisos: { borrar: boolean; editar: boolean }; permalink: string
 }
 export interface PageData {
   scene: number; game: number; title: string; gameTitle: string; perPage?: number; page: number; pages: number; total: number
-  canWrite: boolean; canManage: boolean; finished?: boolean; target: number; messages: Msg[]; cached: boolean
+  canWrite: boolean; canManage: boolean; finished?: boolean; /** Mensajes ocultos de la cadena sin publicar. Solo lo sabe dirección. */ chain?: number; target: number; messages: Msg[]; cached: boolean
   /** Cuándo se copió esta página. */
   ts: number
 }
+/** Lo que otros publicaron mientras se escribía. Horas en segundos; `detras` es que empezaron después. */
+export interface Overlap { inicio: number; publicados: { nombre: string; inicio: number; publicado: number; detras: boolean }[] }
+/** Dónde va el mensaje cuando otros han publicado entretanto. */
+export type Place = 'inicio' | 'final'
 export interface Draft { key: string; game: number; scene: number; msg: number; title: string; data: any; updated: number }
 export interface Hit { id: number; scene: number; game: number; sceneTitle: string; gameTitle: string; author: string; ts: number; snippet: string; similar?: boolean; /** Retrato de quien habla. */ face: string }

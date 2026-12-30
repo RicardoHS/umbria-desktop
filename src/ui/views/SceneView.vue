@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { Msg, PageData } from '../../core/types'
 import Aside from '../components/Aside.vue'
+import Chain from '../components/Chain.vue'
 import Composer from '../components/Composer.vue'
 import Icon from '../components/Icon.vue'
 import Message from '../components/Message.vue'
@@ -238,6 +239,7 @@ const options = (m: Msg) => messageMenu(m, {
       </template>
       <template #below>
         <Outbox :scene="tab.scene!" />
+        <Chain v-if="info?.chain && !sel.length && editing !== 0" :scene="tab.scene!" :count="info.chain" @more="edit(0)" />
         <div v-if="sel.length" class="composer"><div class="in row" style="flex-direction: row; flex-wrap: wrap">
           <strong>{{ sel.length }} seleccionados</strong><select v-model="dest" class="field grow" aria-label="Escena de destino"><option :value="0" disabled>Escena de destino</option><option v-for="s in scenes.filter((x) => x.id !== tab.scene)" :key="s.id" :value="s.id">{{ s.title }}</option></select>
           <button class="btn main" :disabled="!dest" @click="transfer('mover')">Mover</button><button class="btn" :disabled="!dest" @click="transfer('copiar')">Copiar</button><button class="btn quiet" @click="sel = []">Cancelar</button>

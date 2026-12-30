@@ -41,6 +41,7 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
       <button class="ico" title="Más opciones" aria-label="Más opciones" @click="popup($event, options(), true)"><Icon n="more" /></button>
     </template>
     <template #to>
+      <div v-if="m.oculto" class="to pend"><Icon n="hide" />{{ m.oculto === 'cadena' ? 'Oculto. Se publicará al cerrar la cadena' : 'Sin publicar. Solo lo ven quien lo escribe y dirección' }}</div>
       <div v-if="m.gm_only" class="to"><Icon n="lock" />Solo lo ve dirección</div>
       <div v-else-if="to.length" class="to" role="group" :aria-label="`Para ${to.map(said).join(', ')}`">
         <button v-for="d in to" :key="d.id" class="mini" :class="{ unread: d.leido === false, ghost: d.visible === false }" :title="said(d)" @click.stop="emit('sheet', d.id)"><Face :src="d.imagen" :name="d.nombre" /></button>
@@ -60,6 +61,7 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
   </Post>
 </template>
 <style scoped>
+.pend { color: var(--accent); font-weight: 550 }
 .bookmark { vertical-align: middle; width: 25px; height: 24px }
 .bookmark.starred { color: var(--accent) }
 .bookmark.starred svg { fill: currentColor }
