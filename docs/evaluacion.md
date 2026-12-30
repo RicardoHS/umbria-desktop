@@ -28,7 +28,7 @@ El editor de modelos de ficha admite fondos y la revisión de cambios antes de m
 Desde cualquier pestaña, el botón de arriba a la derecha abre esa misma página en el navegador.
 Las páginas incrustadas usan la misma sesión y no tienen acceso al equipo.
 
-## Próxima versión
+## Novedades de la 0.2.5
 
 ### Cadenas de mensajes y orden de publicación
 

@@ -21,7 +21,7 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 
 Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
 
-## Próxima versión
+## Novedades de la 0.2.5
 
 - **Escenas.** El editor avisa de quién ha empezado a escribir. Si alguien publica mientras redactas, puedes elegir dónde colocar tu mensaje. Dirección puede [preparar una cadena de mensajes ocultos](docs/evaluacion.md#cadenas-de-mensajes-y-orden-de-publicación), añadir más, publicarlos juntos o descartarlos.
 - **Combates.** Puedes consultar el turno guardado en un mensaje tal como estaba al enviarlo.
