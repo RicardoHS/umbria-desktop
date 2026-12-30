@@ -21,6 +21,17 @@ Cliente de escritorio para [Comunidad Umbría](https://www.comunidadumbria.com),
 
 Las opciones de lectura, la enciclopedia automática y los atajos se configuran en **Ajustes → Aspecto y navegación**.
 
+## Próxima versión
+
+- **Escenas.** El editor avisa de quién ha empezado a escribir. Si alguien publica mientras redactas, puedes elegir dónde colocar tu mensaje. Dirección puede [preparar una cadena de mensajes ocultos](docs/evaluacion.md#cadenas-de-mensajes-y-orden-de-publicación), añadir más, publicarlos juntos o descartarlos.
+- **Combates.** Puedes consultar el turno guardado en un mensaje tal como estaba al enviarlo.
+- **Tiradas.** Puedes pasar a un mensaje las tiradas hechas en el tablero con su resultado original.
+- **Anexos.** Puedes crear listas de equipo para copiarlas a las fichas y reunir en una carpeta a los personajes de un grupo.
+- **Tableros.** En **Añadir figuras → De los anexos**, elige una carpeta para colocar sus personajes de una vez.
+- **Foro.** Puedes reaccionar a un mensaje y consultar la lista de participantes por reacción con **Ver quién**. El envío solo se ha comprobado en pruebas automáticas.
+- **Inicio.** Puedes ocultar escenas de **Te toca escribir** y recuperarlas en **Escenas ocultas**, al final de Inicio.
+- **Retratos.** Se amplían al pasar el puntero. Puedes desactivarlo en **Ajustes → Aspecto y navegación → Mensajes**.
+
 ## Novedades de la 0.2.4
 
 Un candado delante del título identifica las [escenas cerradas](docs/evaluacion.md#escenas-cerradas). Puedes reconocerlas desde las pestañas, las listas y el buscador sin abrirlas.

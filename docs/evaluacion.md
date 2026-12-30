@@ -1,6 +1,6 @@
 # Cliente de escritorio para Comunidad Umbría: cómo está hecho
 
-Actualizado el 29/12/2026, con dos cuentas de prueba (dirección y jugador).
+Actualizado el 30/12/2026.
 Llamadas de la web: [api-endpoints.md](api-endpoints.md).
 
 ## Piezas
@@ -28,9 +28,42 @@ El editor de modelos de ficha admite fondos y la revisión de cambios antes de m
 Desde cualquier pestaña, el botón de arriba a la derecha abre esa misma página en el navegador.
 Las páginas incrustadas usan la misma sesión y no tienen acceso al equipo.
 
+## Próxima versión
+
+### Cadenas de mensajes y orden de publicación
+
+Al escribir en una escena, el editor indica quién empezó a escribir antes que tú y a qué hora. Si alguien publica mientras redactas, puedes elegir **Dejarlo donde le toca** para colocar tu mensaje según la hora a la que empezaste, **Ponerlo al final** para que vaya después de los nuevos mensajes o **Seguir escribiendo** para revisar el texto antes de decidir.
+
+Si diriges la partida y la escena permite encadenar mensajes, activa **Cadena** en un mensaje nuevo y pulsa **Añadir a la cadena**. El mensaje queda oculto para los jugadores y el editor se vacía para que escribas el siguiente.
+
+El aviso **Cadena sin publicar** ofrece tres opciones.
+
+- **Continuar** abre el editor para añadir otro mensaje.
+- **Publicar** muestra juntos los mensajes preparados. Si quieres incluir un último mensaje desde el editor, desactiva **Cadena** y pulsa **Publicar la cadena**. Se enviará un único aviso.
+- **Descartar** pide confirmación antes de **borrar definitivamente todos los mensajes ocultos de esa cadena**.
+
+### Turnos de combate y tiradas del tablero
+
+Cuando un mensaje incluye un turno, pulsa **Turno … del combate** para consultar el orden de iniciativa, quién había actuado y, si están disponibles, los estados y la vida de cada personaje. El mensaje conserva los datos del momento del envío aunque el combate avance.
+
+Si hay tiradas del tablero pendientes, pulsa **Elegir** en el editor, marca las que quieras incluir y pulsa **Añadir**. Conservan el resultado original. **Decidir más tarde** aplaza la elección. Al confirmar, las que dejes sin marcar dejan de ofrecerse automáticamente. Puedes recuperarlas con **Ver también las descartadas** o, si ya no quedan pendientes, desde **Dados → Recuperar tiradas del tablero que descartaste**.
+
+### Listas y grupos en los anexos
+
+Si tienes permiso para crear contenido, abre una carpeta de los anexos y busca **Añadir aquí**.
+
+- **Lista para fichas** permite elegir un modelo y el grupo de campos que tendrá la lista. Añade equipo, armas o conjuros. En las opciones de un elemento, pulsa **Dar a un personaje**, selecciona las fichas de destino y confirma con **Copiar**. Solo aparecen fichas que puedes editar y que tienen esa lista. Para copiar varios elementos juntos, usa **Opciones de la lista → Elegir varios**.
+- **Grupo de personajes** crea una carpeta a partir de un grupo de la partida. En el tablero, abre **Añadir figuras → De los anexos**, elige la carpeta, revisa los personajes seleccionados y pulsa **Añadir**. Los personajes que ya están en el combate quedan fuera de la selección.
+
+### Foro, Inicio y retratos
+
+- En el foro, pulsa **Reaccionar** y elige una reacción. Puedes cambiarla o volver a elegir la misma para quitarla. **Ver quién** agrupa a las personas por reacción. **El envío de reacciones solo se ha probado con respuestas simuladas. Queda pendiente comprobarlo en el foro real.**
+- En **Inicio → Te toca escribir**, haz clic derecho en una escena o pulsa **Más tarde** y elige **Ocultar siempre de esta lista**. La preferencia también se aplica en la web. Para deshacerla, abre **Escenas ocultas** al final de Inicio y pulsa **Volver a mostrar**. La escena reaparecerá cuando esperen tu respuesta.
+- Pasa el puntero sobre un retrato para ampliarlo junto al mensaje. Para desactivar la vista previa, desmarca **Ampliar el retrato al señalarlo** en **Ajustes → Aspecto y navegación → Mensajes**.
+
 ## Pruebas de la 0.2.2
 
-El 29/12/2026, en Linux, la revisión `f7d1518` superó las 226 pruebas automatizadas, la comprobación de tipos y la compilación. Las comprobaciones con Umbría se hicieron con cuentas y partidas de prueba. Al terminar se borraron todos los datos temporales creados en Umbría para estas comprobaciones.
+El 29/12/2026, en Linux, la revisión `f7d1518` superó las 226 pruebas automatizadas, la comprobación de tipos y la compilación. Las comprobaciones con Umbría se hicieron en partidas de prueba con dos cuentas, una de dirección y otra de jugador. Al terminar se borraron todos los datos temporales creados en Umbría para estas comprobaciones.
 
 | Función | Verificado en vivo | Sin verificar |
 |---|---|---|
