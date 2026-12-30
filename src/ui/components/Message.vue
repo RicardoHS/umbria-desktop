@@ -8,6 +8,7 @@ import { attempt, openUrl } from '../lib/store'
 import { popup, type Items } from '../lib/menu'
 import Face from './Face.vue'
 import Icon from './Icon.vue'
+import Initiative from './Initiative.vue'
 import Poll from './Poll.vue'
 import Post from './Post.vue'
 import Prose from './Prose.vue'
@@ -56,6 +57,7 @@ const edge = (d: any) => (Number(d.valor) === Number(d.caras) ? 'top' : Number(d
     </div></template>
     <Prose v-if="m.footnotes" class="note small" :html="m.footnotes" :game="game" />
     <div v-if="m.notas" class="note"><strong>Notas</strong><Prose class="small" :html="m.notas" :game="game" /></div>
+    <Initiative v-if="m.iniciativa" :turn="m.iniciativa" />
     <button v-for="b in m.tableros ?? []" :key="b.id" class="btn" style="margin-top: 10px" @click="openUrl(`/tableros3/mostrar/${b.id}`, b.titulo ?? b.nombre ?? 'Tablero')"><Icon n="map" />{{ b.titulo ?? b.nombre ?? 'Abrir tablero' }}</button>
     <Poll v-for="e in m.encuestas ?? []" :key="e.id ?? e" :poll="e" />
   </Post>

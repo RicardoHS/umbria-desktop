@@ -28,7 +28,7 @@ function reset() {
 const panels = [['sideWidth', 'Ancho de la lista de escenas', 190, 460], ['asideWidth', 'Ancho del panel derecho', 260, 480]] as const
 const faces = [['s', 'Pequeños'], ['m', 'Medianos'], ['l', 'Grandes']] as const
 const gameOptions = new Set(['approximate', 'groupScenes', 'autoIndex', 'indexProgress', 'history', 'bookmarks', 'favorites', 'savedSearches', 'autoWiki', 'portraits'])
-const readOptions = new Set(['readers', 'widthGrip', 'dates', 'postNumber', 'gameNumber'])
+const readOptions = new Set(['readers', 'widthGrip', 'dates', 'postNumber', 'gameNumber', 'bigFace'])
 
 const modes = [['detail', 'Detallado'], ['compact', 'Compacto'], ['off', 'Oculto']] as const
 const options = [
@@ -52,6 +52,7 @@ const options = [
   ['postNumber', 'Número del mensaje en la escena', ''],
   ['gameNumber', 'Número del mensaje en la partida', 'Sale al pasar el ratón por el número de la escena. Con una copia incompleta, ≥ indica el mínimo conocido.'],
   ['readers', 'Retratos de los destinatarios', ''],
+  ['bigFace', 'Ampliar el retrato al señalarlo', 'Enseña la ilustración a más tamaño junto al mensaje.'],
   ['widthGrip', 'Arrastrar el margen para cambiar el ancho', ''],
 ] as const
 const disabled = (key: string) => key === 'portraits' ? !scene.autoWiki : key.startsWith('map') ? scene.minimap === 'off' : key === 'gameNumber' ? !scene.postNumber : key === 'hold' && !scene.navigation

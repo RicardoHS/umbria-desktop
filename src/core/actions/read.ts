@@ -13,9 +13,11 @@ export const read: Area = {
     /^\/eventos\/\d+\/?$/, /^\/contacto\/?$/, /^\/partidas\/(\d+|yogur-[\w-]+)$/,
     /^\/usuarios\/(\d+\/)?$/, /^\/usuarios\/api\/listado(\?|$)/, /^\/usuarios\/\d+\/opiniones\?pagina=\d+$/, /^\/usuarios\/\d+\/elementos\?tipo=(partidas|personajes)&pagina=\d+$/,
     /^\/red-social\/pagina\/\d+\/\d+$/, /^\/red-social\/api\/publicacion\/\d+$/, /^\/red-social\/formulario-respuesta\/\d+\/\d+$/,
-    /^\/foro\/api\/(partidas|articulos)\/\d+\/debate\?pagina=\d+$/,
+    /^\/foro\/api\/(partidas|articulos)\/\d+\/debate\?pagina=\d+$/, /^\/foro\/api\/mensajes\/\d+\/reacciones$/, /^\/partidas\/api\/escenas-silenciadas$/,
   ],
   actions: {
+    /** Que una escena salga o no entre las que esperan respuesta. Vale también para la web. */
+    hideScene: (scene, on) => post(`/partidas/api/escenas-silenciadas/${n(scene)}/${on ? 'silenciar' : 'mostrar'}`),
     // Comentarios de noticias, artículos y reseñas. Con `id` se edita uno propio.
     comment: (forum, title, html, id = 0) => post('/red-social/publicar', [['foro_id', n(forum)], ...((id ? [['publicacion_id', n(id)]] : []) as Form), ['titulo', str(title, 250)], ['texto', str(html)]]),
     reply: (forum, thread, html, id = 0) => post('/red-social/responder', [['foro_id', n(forum)], ['publicacion_id', n(thread)], ['respuesta_id', n(id)], ['texto', str(html)]]),

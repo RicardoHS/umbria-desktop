@@ -11,6 +11,7 @@ import Editor from './Editor.vue'
 import Icon from './Icon.vue'
 import MusicLibrary from './MusicLibrary.vue'
 import OverlapPick from './Overlap.vue'
+import Pending from './Pending.vue'
 import Face from './Face.vue'
 import PollForm from './PollForm.vue'
 import SendLater from './SendLater.vue'
@@ -152,18 +153,25 @@ async function next() {
   await nextTick(); ready.value = true
   setTimeout(() => ed.value?.focus(), 30)
 }
+/** El mensaje tiene que existir en la web para poder unirle tiradas. Se guarda sin publicar. */
+async function keep() {
+  if (!serverId.value) {
+    serverId.value = await api.send(args(true))
+    // El mensaje ya existe en la web: si algo falla desde aquí, el borrador tiene que saber cuál es para no crear otro.
+    dirty = true; await persist()
+    // Las encuestas nuevas ya tienen número: sin él se crearían otra vez al enviar.
+    if (polls.value.length) polls.value = (await api.composeInfo(p.scene, serverId.value)).encuestas ?? []
+  }
+  return serverId.value
+}
+/** Tiradas del tablero que pasan a este mensaje, con el resultado que ya tenían. */
+const taken = (l: any[]) => rolls.value.push(...l.map((t) => (t.oculta ? { secret: true, dados: [], text: 'Tirada oculta del tablero.' } : { total: t.resumen?.total ?? '?', dados: (t.resumen?.grupos ?? []).flatMap((g: any) => (g.dados ?? []).map((d: any) => ({ resultado: d.valor }))), text: `${t.motivo || 'Tirada'} (${t.tablero})` })))
 /** Como en la web, tirar guarda antes el mensaje para que la tirada quede unida a él y no se pueda repetir en secreto. */
 async function roll(secret = hidden.value) {
   if (blocked.value || sending.value) return
   sending.value = true; error.value = ''
   try {
-    if (!serverId.value) {
-      serverId.value = await api.send(args(true))
-      // El mensaje ya existe en la web: si algo falla desde aquí, el borrador tiene que saber cuál es para no crear otro.
-      dirty = true; await persist()
-      // Las encuestas nuevas ya tienen número: sin él se crearían otra vez al enviar.
-      if (polls.value.length) polls.value = (await api.composeInfo(p.scene, serverId.value)).encuestas ?? []
-    }
+    await keep()
     const r = await api.roll(serverId.value, from.value, formula.value.trim(), reason.value, secret)
     const part = r.resultados?.[0]?.resultados?.[0], t = part?.tiradas?.[0]
     // Una tirada oculta solo la ve dirección, tampoco quien la hace.
@@ -220,6 +228,7 @@ defineExpose({ insert, prepare })
       <OverlapPick v-if="overlap" :overlap="overlap" :many="hiddenCount > 0" :busy="sending" @pick="send" @cancel="overlap = undefined" />
       <Editor v-if="ready" ref="ed" v-model="html" placeholder="Escribe tu mensaje…" @submit="send()" />
       <div v-for="(r, i) in rolls" :key="i" class="roll tone-dice added"><Icon n="dice" /><b v-if="r.secret"><Icon n="lock" /></b><b v-else>{{ r.total }}</b><span class="grow">{{ r.text }}</span><span v-for="(d, j) in r.dados" :key="j" class="d">{{ d.resultado }}</span></div>
+      <Pending v-if="info && !offline && !blocked" :scene="scene" :busy="sending" :more="tool === 'dice'" :save="keep" @taken="taken" />
       <PollForm v-if="info" ref="poll" v-model="polls" />
       <div class="kit" role="group" aria-label="Añadir al mensaje">
         <button v-for="x in TOOLS" :key="x.k" type="button" class="kt" :class="[`tone-${x.k}`, { on: tool === x.k }]" :title="x.k === 'notes' && hasNotes ? 'Notas · Se enviarán con el mensaje' : x.t" :aria-label="x.t" :aria-expanded="x.k === 'poll' ? undefined : tool === x.k" :disabled="x.k === 'poll' && !info" @click="use(x.k)"><Icon :n="x.i" /><span>{{ x.t }}</span><em v-if="count(x.k)">{{ x.k === 'notes' ? '•' : count(x.k) }}</em></button>

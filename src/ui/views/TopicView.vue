@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import Editor from '../components/Editor.vue'
 import Post from '../components/Post.vue'
 import Prose from '../components/Prose.vue'
+import Reactions from '../components/Reactions.vue'
 import WidthGrip from '../components/WidthGrip.vue'
 import { api } from '../lib/api'
 import { text } from '../lib/sanitize'
@@ -32,7 +33,7 @@ const follow = async () => { const on = !t.data.value.tema.siguiendo; if (await 
 <template>
   <div class="thread" style="flex: 1">
     <div class="bar"><h1 class="cut grow">{{ tab.title }}</h1><template v-if="info?.paginas > 1"><button class="btn quiet" :disabled="info.pagina < 2" @click="page = info.pagina - 1">Anterior</button><span class="soft">{{ info.pagina }} de {{ info.paginas }}</span><button class="btn quiet" :disabled="info.pagina >= info.paginas" @click="page = info.pagina + 1">Siguiente</button></template><button v-if="t.data.value" class="btn" @click="follow">{{ t.data.value.tema.siguiendo ? 'Dejar de seguir' : 'Seguir' }}</button></div>
-    <div ref="box" class="scroll"><p v-if="t.error.value" class="empty">{{ t.error.value }}</p><div class="msgs"><WidthGrip /><Post v-for="m in t.data.value?.mensajes ?? []" :key="m.id" :src="m.autor?.avatar" :name="m.autor?.username ?? 'Alguien'" :at="m.creado_en"><template v-if="t.data.value.tema.puede_responder" #acts><button class="btn quiet" @click="quote = m">Citar</button></template><p v-if="m.retirado" class="soft">Mensaje retirado.</p><Prose v-else :html="m.contenido_html" /></Post></div></div>
+    <div ref="box" class="scroll"><p v-if="t.error.value" class="empty">{{ t.error.value }}</p><div class="msgs"><WidthGrip /><Post v-for="m in t.data.value?.mensajes ?? []" :key="m.id" :src="m.autor?.avatar" :name="m.autor?.username ?? 'Alguien'" :at="m.creado_en"><template v-if="t.data.value.tema.puede_responder" #acts><button class="btn quiet" @click="quote = m">Citar</button></template><p v-if="m.retirado" class="soft">Mensaje retirado.</p><template v-else><Prose :html="m.contenido_html" /><Reactions :m="m" :topic="tab.topic!" :can="!!t.data.value.tema.puede_responder" /></template></Post></div></div>
     <div v-if="t.data.value?.tema.puede_responder" class="composer"><div class="in"><p v-if="quote" class="note" style="margin: 0 0 6px">Citas a {{ quote.autor?.username }}. <button class="btn quiet" @click="quote = null">Quitar</button></p><Editor v-model="html" compact placeholder="Responder al tema…" @submit="send" @update:model-value="keep()" /><div><button class="btn main" :disabled="busy || !text(html)" @click="send">Responder</button></div></div></div>
   </div>
 </template>

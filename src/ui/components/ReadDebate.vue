@@ -7,6 +7,7 @@ import { attempt, open, toast, useCached } from '../lib/store'
 import { when } from '../lib/util'
 import Editor from './Editor.vue'
 import Prose from './Prose.vue'
+import Reactions from './Reactions.vue'
 import ReadCover from './ReadCover.vue'
 import ReadPager from './ReadPager.vue'
 
@@ -19,6 +20,7 @@ const d = useDraft(() => `read:debate:${p.kind}:${p.id}`, () => ({ html: '', key
 onMounted(d.load)
 const show = () => { seen.value = true; r.load() }
 const go = (n: number) => { page.value = n; r.load() }
+const reread = async () => { r.data.value = await attempt(api.fresh(path())) ?? r.data.value }
 async function save() {
   const v = d.value.value
   if (busy.value || !text(v.html)) return
@@ -34,7 +36,7 @@ async function save() {
     <template v-if="seen">
       <p v-if="r.error.value" class="soft">{{ r.error.value }}</p><p v-else-if="!x" class="soft">Cargando…</p>
       <p v-else-if="!x.habilitado" class="soft">Los comentarios están desactivados.</p><p v-else-if="!x.mensajes.length" class="soft">Nadie ha comentado todavía.</p>
-      <article v-for="m in x?.mensajes ?? []" :key="m.id" class="th"><div class="msg-head"><ReadCover class="av s" :src="m.autor?.avatar" icon="user" /><strong>{{ m.autor?.username }}</strong><span class="soft">{{ when(m.creado_en) }}</span></div><p v-if="m.retirado" class="soft">Mensaje retirado.</p><Prose v-else :html="m.contenido_html" class="body" /></article>
+      <article v-for="m in x?.mensajes ?? []" :key="m.id" class="th"><div class="msg-head"><ReadCover class="av s" :src="m.autor?.avatar" icon="user" /><strong>{{ m.autor?.username }}</strong><span class="soft">{{ when(m.creado_en) }}</span></div><p v-if="m.retirado" class="soft">Mensaje retirado.</p><template v-else><Prose :html="m.contenido_html" class="body" /><Reactions v-if="x.tema?.id" :m="m" :topic="x.tema.id" :can="!!x.puede_publicar" @change="reread" /></template></article>
       <ReadPager :page="page" :pages="x?.paginacion?.paginas" :prev="page > 1" :next="page < (x?.paginacion?.paginas ?? 1)" :busy="r.loading.value" @prev="go(page - 1)" @next="go(page + 1)" />
       <div v-if="x?.puede_publicar" style="margin-top: 14px"><Editor v-model="d.value.value.html" compact placeholder="Escribe un comentario…" @submit="save" @update:model-value="d.touch()" /><button class="btn main" :disabled="busy || !text(d.value.value.html)" @click="save">Comentar</button></div>
     </template>

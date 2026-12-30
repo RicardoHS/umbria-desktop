@@ -14,6 +14,7 @@ const file = (field: string, meta: any, data: unknown): UploadFile[] => (data in
 
 const C = '/combates', M = '/mazos/api', A = '/info'
 const music = (g: unknown, what: 'playlist' | 'pista', body: object) => json(`/musica/api/partida/${n(g)}/${what}`, body)
+const list = (folder: unknown, what: string, form: Form) => post(`${A}/carpeta/${n(folder)}`, [['accion', `grupo_ficha_${what}`], ...form])
 const sheetField = { T: 'texto', ME: 'mensaje_enlace_id', I: 'imagen_url', E: 'enlace_url', F: 'enlace_url', P: 'personaje_id', AR: 'historia_autorol_id', C: 'carpeta_titulo' } as const
 /** Cada tipo de elemento guarda su contenido en un campo distinto. */
 const content = (type: keyof typeof sheetField, v: unknown): Form => { pick(type, Object.keys(sheetField) as (keyof typeof sheetField)[]); return [[sheetField[type], type === 'P' || type === 'AR' ? n(v) : str(v)]] }
@@ -23,7 +24,7 @@ export const play: Area = {
     /^\/combates\/get-combatientes\/\d+\?biblioteca=(true|false)&turno=\d+$/,
     /^\/encuestas\/\d+$/,
     /^\/mazos\/api\/(barajas|baraja\/\d+|publico\/barajas|publico\/baraja\/\d+|partida\/\d+\/versiones|mazo\/\d+|mazo\/\d+\/permisos)$/,
-    /^\/info\/ppal\/\d+\?vista=(lista|indice)$/, /^\/info\/(carpeta|item)\/\d+\?vista=lista$/, /^\/info\/carpeta\/\d+\?accion=historias_autorol$/,
+    /^\/info\/ppal\/\d+\?vista=(lista|indice)$/, /^\/info\/(carpeta|item)\/\d+\?vista=lista$/, /^\/info\/carpeta\/\d+\?vista=personajes$/, /^\/info\/carpeta\/\d+\?accion=(historias_autorol|grupo_ficha(_nuevo|_destinos)?)$/, /^\/info\/(ppal|carpeta)\/\d+\?accion=grupos_(ficha|personajes)$/,
     /^\/partidas\/jugar\/\d+$/,
     /^\/musica\/api\/partida\/\d+\/biblioteca$/, /^\/musica\/api\/pista\/\d+$/, /^\/ficheros\/api\/gestor\?pagina=\d+&todos=1(&buscar=[^&]*)?$/,
   ],
@@ -100,6 +101,15 @@ export const play: Area = {
     importTexts: (folder, json: string) => post(`${A}/carpeta/${n(folder)}`, [['accion', 'importar_json'], ['datos', String(json)]]),
     /** Dirección que puede leer cualquiera, sin cuenta. */
     shareAnnex: (kind, id) => post(`${A}/${pick(kind, ['item', 'carpeta'])}/${n(id)}`, [['accion', 'enlace_publico']]),
+
+    /** Carpeta hecha a partir de un grupo: de los personajes de la partida, o de una ficha (equipo, armas, conjuros…). Sin `folder`, en la raíz. */
+    addGroup: (root, folder, kind, group, title?) => post(folder ? `${A}/carpeta/${n(folder)}` : `${A}/ppal/${n(root)}`, [['accion', `agregar_grupo_${pick(kind, ['ficha', 'personajes'])}`], ['grupo_id', n(group)], ...(kind === 'ficha' ? [['titulo', str(title, 250)]] as Form : [])]),
+    // Lista guardada en una carpeta de anexos: se maneja como la de una ficha, pero sin personaje.
+    listSave: (folder, id, values: Record<string, unknown>) => list(folder, 'guardar', [['item_id', n(id)], ['variables', JSON.stringify(values)]]),
+    listRemove: (folder, ids: unknown[]) => list(folder, 'borrar_varios', [['item_ids', ids.map(n).join(',')]]),
+    listSort: (folder, ids: unknown[]) => list(folder, 'ordenar', [['item_ids', ids.map(n).join(',')]]),
+    listMove: (folder, how, ids: unknown[], to: unknown[]) => list(folder, 'trasladar', [['modo', pick(how, ['copiar', 'mover'])], ['item_ids', ids.map(n).join(',')], ['destino_ids', to.map(n).join(',')]]),
+    listImport: (folder, json: string) => list(folder, 'importar', [['contenido', String(json)]]),
 
     // ---------- música ----------
     newList: (g, title) => music(g, 'playlist', { accion: 'crear', titulo: str(title, 200) }),

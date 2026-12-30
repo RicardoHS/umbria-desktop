@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { act, api } from '../lib/api'
+import { annexRoot } from '../lib/annex-root'
 import { download } from '../lib/game'
 import { drop, type Items } from '../lib/menu'
 import { copy } from '../lib/menus'
-import { annexFile, folders, rootId, rows, TYPES, type Node } from '../lib/play-annex'
+import { annexFile, folders, rows, TYPES, type Node } from '../lib/play-annex'
 import { SITE } from '../lib/route'
 import { attempt, toast, useCached } from '../lib/store'
 import { look } from '../lib/look'
 import { fuzzy } from '../lib/util'
 import AnnexFolder from './AnnexFolder.vue'
+import AnnexGroup from './AnnexGroup.vue'
 import AnnexItem from './AnnexItem.vue'
+import AnnexList from './AnnexList.vue'
 import Icon from './Icon.vue'
 import PlayAsk from './PlayAsk.vue'
 import PlayModal from './PlayModal.vue'
@@ -26,11 +29,8 @@ const can = (n: Node | null) => !!(n && (n.kind === 'item' ? n.parent : n.data)?
 async function start() {
   error.value = ''
   try {
-    // El número no cambia nunca: se busca una vez y se recuerda.
-    const key = `annexRoot:${p.game}`, known = await api.pref(key)
-    root.value = known || rootId(await api.html(`/partidas/jugar/${p.game}`, 86_400_000))
+    root.value = await annexRoot(p.game)
     if (!root.value) throw new Error('Esta partida no tiene anexos a los que puedas entrar.')
-    if (!known) api.setPref(key, root.value)
     await Promise.all([index.load(), meta.load()])
     if (top.value.length < 6) top.value.forEach((f) => opened.value.add(f.id))
   } catch (e: any) { error.value = e.message }
@@ -53,6 +53,9 @@ const moveTo = (n: Node, e: Event) => { const to = Number((e.target as HTMLSelec
 const kill = async (n: Node) => { if (await run(() => (n.kind === 'item' ? act('play.delItem', n.id) : act('play.delFolder', root.value, n.id)), 'Borrado.')) sel.value = null }
 const newRoot = () => { form.value = { id: 0, info_id: root.value, activa: true, titulo: '', publica: false, vips: false, destinatarios: [], administradores: [], primaria: true } }
 async function makeSub() { const s = sub.value!; if (await run(() => act('play.newItem', s.folder, { type: 'C', title: s.title.trim(), value: s.title.trim() }), 'Carpeta creada.')) { opened.value = new Set(opened.value).add(s.folder); sub.value = null } }
+// ---------- carpetas a partir de un grupo ----------
+const group = ref<{ folder: number; into: string; kind: 'ficha' | 'personajes' } | null>(null)
+async function grouped(id: number) { const f = group.value!.folder; group.value = null; toast('Carpeta creada.'); await refresh(); if (f) opened.value = new Set(opened.value).add(f); if (id) sel.value = { kind: 'folder', id } as Node }
 // ---------- copias y enlaces ----------
 const picker = ref<HTMLInputElement>(), coming = ref<{ folder: number; into: string; name: string; json: string; kind: 'annex' | 'texts'; count: number } | null>(null), bad = ref('')
 let target: Node | null = null
@@ -80,7 +83,9 @@ async function share(n: Node) {
   if (typeof r?.url === 'string' && r.url.startsWith('/')) copy(SITE + r.url, 'Enlace copiado. Quien lo tenga podrá leerlo sin tener cuenta.')
 }
 const rootMenu = (): Items => [
-  meta.data.value?.puede_editar && { t: 'Nueva carpeta', i: 'plus', run: newRoot }, meta.data.value?.puede_editar && { t: 'Importar un archivo…', i: 'out', run: () => choose(null) },
+  meta.data.value?.puede_editar && { t: 'Nueva carpeta', i: 'plus', run: newRoot },
+  meta.data.value?.puede_agregar_grupo_ficha && { t: 'Nueva lista para fichas…', i: 'list', run: () => { group.value = { folder: 0, into: '', kind: 'ficha' } } }, meta.data.value?.puede_agregar_grupo_personajes && { t: 'Nueva carpeta con un grupo de personajes…', i: 'user', run: () => { group.value = { folder: 0, into: '', kind: 'personajes' } } },
+  meta.data.value?.puede_editar && { t: 'Importar un archivo…', i: 'out', run: () => choose(null) },
   { t: 'Exportar todos los anexos', i: 'down', run: () => save() },
 ]
 
@@ -94,7 +99,7 @@ const limited = (id: number) => { let n = rows(top.value, new Set(), () => true)
     <nav aria-label="Anexos">
       <div class="row"><input v-model="q" class="field grow" type="search" placeholder="Buscar por título" aria-label="Buscar anexos" /><button v-if="meta.data.value?.puede_editar" class="ico" title="Nueva carpeta" aria-label="Nueva carpeta" @click="newRoot"><Icon n="plus" /></button><button v-if="gm || meta.data.value?.puede_editar" class="ico" title="Importar y exportar" aria-label="Importar y exportar" aria-haspopup="menu" @click="drop($event, rootMenu())"><Icon n="more" /></button><input ref="picker" type="file" accept=".json,application/json" hidden @change="picked" /></div>
       <ul role="tree"><li v-for="n in list" :key="n.kind + n.id" role="none"><button class="sc" role="treeitem" :aria-expanded="n.kind === 'folder' ? opened.has(n.id) : undefined" :aria-selected="sel?.id === n.id && sel?.kind === n.kind" :class="{ on: sel?.id === n.id && sel?.kind === n.kind, fo: n.kind === 'folder' }" :style="{ paddingLeft: `${8 + n.depth * 14}px` }" @click="pick(n)">
-        <span v-if="n.kind === 'folder'" class="ar" :class="{ dn: opened.has(n.id) || q }"><Icon n="next" /></span><Icon v-else :n="TYPES[n.data.tipo]?.icon ?? 'book'" /><span class="grow cut">{{ n.data.titulo || 'Sin título' }}</span><small v-if="n.kind === 'folder' && !n.data.publica" title="Solo para algunas personas">Privada</small></button></li></ul>
+        <span v-if="n.kind === 'folder'" class="ar" :class="{ dn: opened.has(n.id) || q }"><Icon n="next" /></span><Icon v-if="n.kind === 'item' || n.data.grupo_ficha" :n="n.data.grupo_ficha ? 'list' : TYPES[n.data.tipo]?.icon ?? 'book'" /><span class="grow cut">{{ n.data.titulo || 'Sin título' }}</span><small v-if="n.kind === 'folder' && !n.data.publica" title="Solo para algunas personas">Privada</small></button></li></ul>
       <p v-if="!list.length" class="soft" style="padding: 12px">{{ q ? 'Ningún anexo con ese título.' : 'Todavía no hay anexos.' }}</p>
     </nav>
     <div class="scroll pane">
@@ -107,8 +112,10 @@ const limited = (id: number) => { let n = rows(top.value, new Set(), () => true)
       </AnnexItem>
       <template v-else-if="cur">
         <div class="row hd"><h2 class="grow">{{ cur.data.titulo }}</h2><template v-if="can(cur)"><button class="ico" title="Subir" aria-label="Subir" :disabled="busy || cur.first" @click="move(cur, -1)">↑</button><button class="ico" title="Bajar" aria-label="Bajar" :disabled="busy || cur.last" @click="move(cur, 1)">↓</button><button class="btn" @click="form = cur.data"><Icon n="edit" />Nombre y permisos</button></template><PlayAsk v-if="gm" icon-only label="Borrar carpeta" ask="¿Borrar la carpeta y todo lo que contiene?" yes="Borrar" :disabled="busy" @yes="kill(cur)" /></div>
-        <p class="soft">{{ cur.data.publica ? 'Carpeta pública' : 'Carpeta privada' }} · {{ cur.data.items?.length ?? 0 }} {{ cur.data.items?.length === 1 ? 'anexo' : 'anexos' }}</p>
-        <template v-if="can(cur) && !cur.data.grupo_ficha"><h3>Añadir aquí</h3><div class="chips"><button v-for="k in ['T', 'I', 'F', 'ME', 'P', 'AR']" :key="k" class="btn" @click="add(cur.id, k)"><Icon :n="TYPES[k].icon" />{{ TYPES[k].name }}</button><button class="btn" @click="sub = { folder: cur.id, title: '' }"><Icon n="grid" />Carpeta</button></div>
+        <p class="soft">{{ cur.data.grupo_ficha ? (cur.data.publica ? 'Lista pública' : 'Lista privada') : cur.data.publica ? 'Carpeta pública' : 'Carpeta privada' }}<template v-if="!cur.data.grupo_ficha"> · {{ cur.data.items?.length ?? 0 }} {{ cur.data.items?.length === 1 ? 'anexo' : 'anexos' }}</template></p>
+        <AnnexList v-if="cur.data.grupo_ficha" :key="cur.id" :folder="cur.data" :game="game" :can-edit="can(cur)" />
+        <template v-if="can(cur) && !cur.data.grupo_ficha"><h3>Añadir aquí</h3><div class="chips"><button v-for="k in ['T', 'I', 'F', 'ME', 'P', 'AR']" :key="k" class="btn" @click="add(cur.id, k)"><Icon :n="TYPES[k].icon" />{{ TYPES[k].name }}</button><button class="btn" @click="sub = { folder: cur.id, title: '' }"><Icon n="grid" />Carpeta</button>
+          <button v-if="meta.data.value?.puede_agregar_grupo_ficha" class="btn" @click="group = { folder: cur.id, into: cur.data.titulo, kind: 'ficha' }"><Icon n="list" />Lista para fichas</button><button v-if="meta.data.value?.puede_agregar_grupo_personajes" class="btn" @click="group = { folder: cur.id, into: cur.data.titulo, kind: 'personajes' }"><Icon n="user" />Grupo de personajes</button></div>
           <form v-if="sub?.folder === cur.id" class="row" style="margin-top: 12px" @submit.prevent="makeSub"><input v-model="sub.title" class="field" style="max-width: 320px" maxlength="250" placeholder="Nombre de la carpeta" aria-label="Nombre de la carpeta" required /><button class="btn main" :disabled="busy">Crear</button><button type="button" class="btn quiet" @click="sub = null">Cancelar</button></form></template>
         <h3>Compartir y copiar</h3><div class="chips"><button class="btn" :disabled="busy" @click="share(cur)"><Icon n="link" />Copiar enlace público</button><template v-if="can(cur)"><button class="btn" :disabled="busy" @click="save(cur)"><Icon n="down" />Exportar</button><button v-if="!cur.data.grupo_ficha" class="btn" :disabled="busy" @click="choose(cur)"><Icon n="out" />Importar aquí…</button></template></div>
         <p class="hint">El enlace público se puede leer sin cuenta en Umbría.</p>
@@ -116,6 +123,7 @@ const limited = (id: number) => { let n = rows(top.value, new Set(), () => true)
       <p v-else class="empty">Elige un anexo para leerlo.</p>
     </div>
     <AnnexFolder v-if="form" :root="root" :folder="form" :people="people" :inherited="form.id ? limited(form.id) : false" @close="form = null" @done="form = null; refresh()" />
+    <AnnexGroup v-if="group" :root="root" :folder="group.folder" :into="group.into" :kind="group.kind" @close="group = null" @done="grouped" />
     <PlayModal v-if="coming" title="Importar anexos" @close="coming = null"><form style="display: grid; gap: 12px" @submit.prevent="bring">
       <p v-if="coming.kind === 'texts'">Se {{ coming.count === 1 ? 'añadirá 1 texto' : `añadirán ${coming.count} textos` }} a «{{ coming.into }}».</p>
       <p v-else>El archivo trae {{ coming.count === 1 ? '1 anexo' : `${coming.count} anexos` }}. {{ coming.folder ? `Se añadirán dentro de «${coming.into}».` : 'Se creará una carpeta nueva.' }} Lo que ya hay no se cambia.</p>

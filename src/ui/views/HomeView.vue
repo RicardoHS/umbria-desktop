@@ -5,7 +5,7 @@ import { MOVES } from '../../core/turns'
 import Cover from '../components/Cover.vue'
 import Icon from '../components/Icon.vue'
 import Outbox from '../components/Outbox.vue'
-import { api, on } from '../lib/api'
+import { act, api, on } from '../lib/api'
 import { gameMenu, sceneMenu } from '../lib/menus'
 import { popup, type Items } from '../lib/menu'
 import { text } from '../lib/sanitize'
@@ -26,7 +26,16 @@ const go = (x: any, e?: MouseEvent) => (e?.shiftKey ? openAside(x) : open(x, !!e
 const image = (id: number) => state.games.find((g) => g.id === id)?.image
 const wait = (t: Turn) => (t.days ? `${t.days} ${t.days === 1 ? 'día' : 'días'} esperando` : 'Desde hoy')
 async function snooze(t: Turn, days: number) { await attempt(api.snooze(t.id, days)); toast('Volverá a salir pasado ese tiempo, o si alguien escribe.') }
-const options = (t: Turn): Items => [{ t: 'Escribir ahora', i: 'edit', run: () => open({ kind: 'scene', scene: t.id, game: t.game, title: t.title, q: 'write' }) }, { t: 'Recordármelo mañana', i: 'clock', run: () => snooze(t, 1) }, { t: 'Recordármelo en tres días', i: 'clock', run: () => snooze(t, 3) }, { t: 'Recordármelo en una semana', i: 'clock', run: () => snooze(t, 7) }, '-', ...sceneMenu({ id: t.id, game: t.game, title: t.title })]
+// Las ocultas solo se piden al abrir la lista: casi nunca hacen falta.
+const HIDDEN = '/partidas/api/escenas-silenciadas', hidden = useCached<any>(() => HIDDEN, 60_000), listed = ref(false)
+const showHidden = () => { listed.value = !listed.value; if (listed.value) hidden.load() }
+async function hide(id: number, on: boolean) {
+  if (!(await attempt(act('read.hideScene', id, on).then(() => true)))) return
+  toast(on ? 'Ya no saldrá aquí ni en la web. Puedes recuperarla en «Escenas ocultas».' : 'Volverá a salir cuando esperen tu respuesta.')
+  if (listed.value) { const d = await attempt(api.fresh(HIDDEN)); if (d) hidden.data.value = d }
+  attempt(api.refreshTurns())
+}
+const options = (t: Turn): Items => [{ t: 'Escribir ahora', i: 'edit', run: () => open({ kind: 'scene', scene: t.id, game: t.game, title: t.title, q: 'write' }) }, { t: 'Recordármelo mañana', i: 'clock', run: () => snooze(t, 1) }, { t: 'Recordármelo en tres días', i: 'clock', run: () => snooze(t, 3) }, { t: 'Recordármelo en una semana', i: 'clock', run: () => snooze(t, 7) }, { t: 'Ocultar siempre de esta lista', i: 'hide', run: () => hide(t.id, true) }, '-', ...sceneMenu({ id: t.id, game: t.game, title: t.title })]
 const check = () => { attempt(api.refreshNews()); attempt(api.refreshTurns()) }
 </script>
 <template>
@@ -48,6 +57,9 @@ const check = () => { attempt(api.refreshNews()); attempt(api.refreshTurns()) }
     <template v-if="quiet.length"><h2>{{ news.length ? 'Las demás partidas' : 'Tus partidas' }}</h2>
       <div class="shelf"><button v-for="g in quiet" :key="g.id" v-menu="() => gameMenu(g)" class="gm" :class="{ paused: g.paused }" :title="g.title" @click="go({ kind: 'game', game: g.id, title: g.title }, $event)" @auxclick.middle="open({ kind: 'game', game: g.id, title: g.title }, true)"><Cover :id="g.id" :image="g.image" :title="g.title" /><strong>{{ g.title }}</strong><small class="soft">{{ g.role === 'director' ? 'La diriges' : g.role === 'vip' ? 'VIP' : 'Juegas' }}{{ g.paused ? ' · En pausa' : g.last ? ` · ${when(g.last)}` : '' }}</small></button></div></template>
     <div v-if="!state.games.length && state.synced" class="empty"><h2>Aún no participas en ninguna partida</h2>Encuentra una mesa abierta o empieza la tuya.<br /><button class="btn main" @click="open({ kind: 'finder', title: 'Buscar partida' })">Buscar partida</button></div>
+    <p class="hid"><button class="btn quiet" :aria-expanded="listed" @click="showHidden"><Icon n="hide" />Escenas ocultas</button></p>
+    <div v-if="listed"><p v-if="hidden.error.value" class="note">{{ hidden.error.value }}</p><p v-else-if="!hidden.data.value" class="soft">Cargando…</p><p v-else-if="!hidden.data.value.escenas?.length" class="soft">No has ocultado ninguna escena.</p>
+      <div v-else class="list"><div v-for="x in hidden.data.value.escenas" :key="x.id"><button class="grow" @click="go({ kind: 'scene', scene: x.id, game: x.partida?.id, title: x.titulo }, $event)"><strong class="cut"><Shut :id="x.id" />{{ x.titulo || 'Escena no disponible' }}</strong><span class="soft cut">{{ x.partida?.titulo }}</span></button><button class="btn" @click="hide(x.id, false)">Volver a mostrar</button></div></div></div>
   </div></div>
 </template>
 <style scoped>
@@ -55,6 +67,6 @@ const check = () => { attempt(api.refreshNews()); attempt(api.refreshTurns()) }
 .new { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px } .nw { display: flex; gap: 16px; align-items: center; padding: 12px 16px 12px 12px; border-radius: 14px; background: var(--raise); border: 1px solid var(--line) } .nw:hover { border-color: var(--accent) } .nw .cover { width: 66px; height: 84px; border-radius: 9px; font-size: 22px } .nw strong { display: block; font: 650 17px/1.3 var(--read); margin: 2px 0 } .nw .badge { height: 24px; min-width: 24px; line-height: 24px; border-radius: 12px; font-size: 13px }
 .list .cover { width: 38px; height: 48px; border-radius: 7px; font-size: 13px } .tl .row { gap: 14px } .wait { text-align: right; white-space: nowrap; color: var(--soft) } .wait small { display: block } .late { color: var(--alert); font-weight: 600 }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 20px 18px; margin-top: 14px } .gm { display: grid; align-content: start; gap: 2px; min-width: 0 } .gm .cover { width: 100%; height: auto; aspect-ratio: 3 / 4; border-radius: 12px; font-size: 34px; margin-bottom: 8px; transition: translate .15s; box-shadow: 0 2px 10px #0002 } .gm:hover .cover { translate: 0 -3px } .gm strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3 } .paused { opacity: .6 }
-.obx { margin-top: 28px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px }
+.hid { margin: 30px 0 0 -8px } .obx { margin-top: 28px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 12px }
 @container view (max-width: 620px) { .new { grid-template-columns: minmax(0, 1fr) } .wait { display: none } }
 </style>

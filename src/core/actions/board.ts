@@ -15,6 +15,7 @@ const file = (field: string, name?: string, type?: string, data?: Uint8Array) =>
 
 export const board: Area = {
   get: [
+    /^\/tableros3\/tiradas-pendientes\?escena_id=\d+(&rechazadas=1)?$/,
     /^\/tableros3\/get-(tablero|marcadores)\/\d+$/, /^\/tableros3\/get-(figuras|capa-niebla|trazos)\/\d+\/\d+$/, /^\/tableros3\/fondos\?(tablero_id|partida_id)=\d+$/,
     /^\/tableros3\/plantillas\?tablero_id=\d+$/, /^\/tableros3\/(personajes|tirada)\/\d+$/, /^\/tableros3\/tiradas\/\d+(\?desde=\d+|\/grupo\?clave=[\w-]+(&antes=\d+)?)?$/,
     /^\/combates\/get-combatientes\/\d+\?biblioteca=(true|false)&turno=\d+$/,
@@ -87,6 +88,11 @@ export const board: Area = {
     drop: (id) => post(`${T}borrar-tablero`, { tablero_id: n(id), tableroId: n(id) }),
     active: (id, on, scene?) => post(`${T}set-tablero-activo`, { tablero_id: n(id), activo: !!on, escena_id: scene ? n(scene) : undefined }),
     visible: (id, on) => post(`${T}set-tablero-visible`, { tablero_id: n(id), visible: !!on }),
+    /** Lleva al mensaje tiradas hechas en el tablero, con el mismo resultado. Las que se dejan no se vuelven a ofrecer. */
+    takeRolls: (scene, message, take: unknown[], leave: unknown[]) => ({
+      method: 'POST', path: `${T}tiradas-trasladar`,
+      form: [['escena_id', n(scene)], ...(message ? [['mensaje_id', n(message)]] : []), ...take.map((x) => ['aceptar', n(x)]), ...leave.map((x) => ['rechazar', n(x)])] as Form,
+    }),
     roll: (id, who, reason, formula) => post('/partidas/tirada-tablero', {
       tablero_id: n(id), personaje_id: n(who), objetivo_id: 0, origen_campo: '', modificador_global: 0, incluir_dados: 1, tiradas: `${String(reason).replace(/[:\n]/g, ' ').trim() || 'Tirada'}:${formula}`,
     }),

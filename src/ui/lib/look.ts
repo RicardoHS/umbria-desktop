@@ -26,6 +26,7 @@ export const SCENE_LOOK = {
   gameNumber: true,
   lineHeight: 1.65,
   readers: true,
+  bigFace: true,
   widthGrip: true,
   hold: true,
 }

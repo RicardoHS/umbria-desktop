@@ -745,7 +745,8 @@ export class Backend {
   forumTopic(category: number, title: string, html: string) {
     return this.forumPost('/foro/api/temas', [['categoria_id', category], ['titulo', title], ['contenido_html', html], ['clave_envio', crypto.randomUUID()]])
   }
-  forumReact(message: number, reaction: string) { return this.forumPost(`/foro/api/mensajes/${message}/reaccion`, [['mensaje_id', message], ['tipo', reaction], ['estado', reaction]]) }
+  /** Sin reacción, quita la que hubiera. */
+  forumReact(topic: number, message: number, reaction: string) { return this.forumPost(`/foro/api/mensajes/${message}/reaccion`, [['action', 'reaccion_mensaje'], ['mensaje_id', message], ['tema_id', topic], ['tipo', reaction], ['estado', reaction]]) }
   forumFollow(topic: number, on: boolean) { return this.forumPost(`/foro/api/temas/${topic}/seguimiento`, [['siguiendo', on ? 1 : 0], ['estado', on ? 1 : 0]]) }
   forumRead(topic: number, upTo: number) { return this.forumPost(`/foro/api/temas/${topic}/lectura`, [['mensaje_id', upTo]]) }
   private async forumPost(path: string, form: [string, string | number][]) {

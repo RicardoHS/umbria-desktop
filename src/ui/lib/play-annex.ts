@@ -30,6 +30,11 @@ export function rows(folders: any[], open: Set<number>, match?: (title: string) 
 }
 /** Todas las carpetas, para elegir destino. */
 export const folders = (list: any[], depth = 0): { id: number; name: string }[] => list.flatMap((f) => (f.puede_editar ? [{ id: f.id, name: `${'\u2003'.repeat(depth)}${f.titulo}` }] : []).concat(folders(f.carpetas ?? [], depth + 1)))
+/** Carpetas con personajes, contando los de sus subcarpetas, para llevarlos juntos a un tablero. El árbol solo dice cuántos hay, no quiénes. */
+export const crowds = (list: any[], path = ''): { id: number; name: string; count: number }[] => {
+  const many = (f: any): number => (f.items ?? []).filter((x: any) => x.tipo === 'P').length + (f.carpetas ?? []).reduce((t: number, x: any) => t + many(x), 0)
+  return list.flatMap((f) => { const name = path ? `${path} › ${f.titulo}` : f.titulo, count = many(f); return count ? [{ id: f.id, name, count }, ...crowds(f.carpetas ?? [], name)] : [] })
+}
 /** El identificador de los anexos no es el de la partida: va escrito en su página. */
 export const rootId = (html: string) => Number(/<info-partida[^>]*?\s:id="(\d+)"/.exec(html)?.[1] ?? 0)
 
